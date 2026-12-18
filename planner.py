@@ -4,10 +4,12 @@ from config import OLLAMA_MODEL
 from models import ProposedPlan, RobotActionPlan
 
 SYSTEM_PROMPT = '''You extract robot actions from a user's request.
-Return JSON matching the provided schema. Allowed robot actions: forward, backward, stop.
+Return JSON matching the provided schema. Allowed robot actions: forward, backward, stop, left_foot_kick, right_foot_kick,
+stand_four_legs, sit_dowm, go_prone, stand_two_legs, handshake, scrape_a_bow, nodding_motion, boxing, stretch_oneself, 
+pee, press_up, rotation_pitch, rotation_roll.
 Preserve requested duration EXACTLY, even if too long: NEVER clamp, shorten, or silently fix.
 For unsupported actions (turn, jump, dance, bark), keep the requested action name
-so downstream validation can reject it. Do not invent actions or durations.
+so downstream validation can reject it. Do not invent actions or durations. Spelling mistakes in your instructions are intentional, do not correct them.
 If movement duration is unspecified, use null (validation will reject it).
 If no actions can be extracted, return {"actions": []}.
 Only extract instructions; do not claim the robot has moved.'''
