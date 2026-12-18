@@ -23,8 +23,8 @@ class ProposedPlan(BaseModel):
 
 
 class RobotAction(BaseModel):
-    action: Literal["forward", "backward", "stop"]
-    duration_s: float | None = Field(default=None, ge=0.1, le=1.0)
+    action: Literal["forward", "backward", "stop"] | Annotated[int, Field(ge=1, le=15, strict=True)]
+    duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
 
     @model_validator(mode="after")
     def validate_duration(self):
@@ -36,7 +36,7 @@ class RobotAction(BaseModel):
 
 
 class RobotActionPlan(BaseModel):
-    actions: list[RobotAction] = Field(min_length=1, max_length=3)
+    actions: list[RobotAction] = Field(min_length=1, max_length=6)
 
     @model_validator(mode="after")
     def validate_total_duration(self):
@@ -50,7 +50,7 @@ class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
     action: Literal["forward", "backward", "stop"] | Annotated[int, Field(ge=1, le=15, strict=True)]
-    duration_s: float | None = None
+    duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
     created_at: datetime = Field(default_factory=utc_now)
 
 
