@@ -4,6 +4,9 @@ from typing import Literal, Annotated
 from uuid import uuid4
 from pydantic import BaseModel, Field, model_validator
 
+ALLOWED_ACTIONS = ("forward", "backward", "stop", "left_foot_kick", "right_foot_kick",
+"stand_four_legs", "sit_dowm", "go_prone", "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing", "stretch_oneself", 
+"pee", "press_up", "rotation_pitch", "rotation_roll")
 
 def new_command_id() -> str:
     return str(uuid4())
@@ -23,7 +26,7 @@ class ProposedPlan(BaseModel):
 
 
 class RobotAction(BaseModel):
-    action: Literal["forward", "backward", "stop"] | Annotated[int, Field(ge=1, le=15, strict=True)]
+    action: Literal[*ALLOWED_ACTIONS] | Annotated[int, Field(ge=1, le=15, strict=True)] # type: ignore
     duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
 
     @model_validator(mode="after")
@@ -49,7 +52,7 @@ class RobotActionPlan(BaseModel):
 class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
-    action: Literal["forward", "backward", "stop"] | Annotated[int, Field(ge=1, le=15, strict=True)]
+    action: Literal[*ALLOWED_ACTIONS] | Annotated[int, Field(ge=1, le=15, strict=True)] # type: ignore
     duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
     created_at: datetime = Field(default_factory=utc_now)
 
