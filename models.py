@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 ALLOWED_ACTIONS = ("forward", "backward", "stop", "left_foot_kick", "right_foot_kick",
 "stand_four_legs", "sit_dowm", "go_prone", "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing", "stretch_oneself", 
 "pee", "press_up", "rotation_pitch", "rotation_roll")
-
+ALLOWED_TOTAL_DURATION = 10
 def new_command_id() -> str:
     return str(uuid4())
 
@@ -44,8 +44,8 @@ class RobotActionPlan(BaseModel):
     @model_validator(mode="after")
     def validate_total_duration(self):
         total_seconds = sum(action.duration_s or 0 for action in self.actions)
-        if total_seconds > 2.0:
-            raise ValueError("Total movement duration exceeds 2 seconds")
+        if total_seconds > ALLOWED_TOTAL_DURATION:
+            raise ValueError(f"Total movement duration exceeds {ALLOWED_TOTAL_DURATION} seconds")
         return self
 
 
