@@ -19,6 +19,11 @@ MOVEMENTS = {
     "TURN_RIGHT": (50, -20),
 }
 
+action_group_list = { 1:"left_foot_kick" ,  2:"right_foot_kick" ,   3:"stand_four_legs",
+    4:"sit_dowm" ,        5:"go_prone" ,          6:"stand_two_legs" ,
+    7:"handshake" ,       8:"scrape_a_bow" ,      9:"nodding_motion" ,
+    10:"boxing" ,         11:"stretch_oneself" ,  12:"pee" ,
+    13:"press_up" ,       14:"rotation_pitch" ,   15:"rotation_roll" }
 
 def connect_wifi():
     """Connect the ESP32 to the Wi-Fi network."""
@@ -58,6 +63,12 @@ def execute_command(command, mechdog):
     if command == "SHUTDOWN":
         mechdog.move(0, 0)
         return "OK:SHUTDOWN", False
+
+    if isinstance(command, int):
+        action_group = action_group_list[command]
+        mechdog.move(0, 0)
+        mechdog.action_run(action_group)
+        return f"OK:{action_group}", True
 
     try:
         action, duration_text = command.split(":", 1)

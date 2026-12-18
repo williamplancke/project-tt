@@ -1,6 +1,6 @@
 """Data contracts: permissive LLM proposal versus strict executable actions."""
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Literal, Annotated
 from uuid import uuid4
 from pydantic import BaseModel, Field, model_validator
 
@@ -49,7 +49,7 @@ class RobotActionPlan(BaseModel):
 class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
-    action: Literal["forward", "backward", "stop"]
+    action: Literal["forward", "backward", "stop"] | Annotated[int, Field(ge=1, le=15, strict=True)]
     duration_s: float | None = None
     created_at: datetime = Field(default_factory=utc_now)
 
