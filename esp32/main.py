@@ -69,7 +69,10 @@ def execute_command(command, mechdog):
         mechdog.move(0, 0)
         mechdog.action_run(action_group)
         return f"OK:{action_group}", True
-
+    if command.lower() in action_group_list.values():
+        mechdog.move(0,0)
+        mechdog.action_run(command.lower())
+        return f"OK:{command}", True
     try:
         action, duration_text = command.split(":", 1)
         duration = float(duration_text)
