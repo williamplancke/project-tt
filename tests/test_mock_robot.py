@@ -18,6 +18,8 @@ from models import RobotCommand
         ('forward', None, 'rejected', 'Movement requires a duration'),
         ('forward', 4, 'rejected', 'duration_s'),
         ('not_an_action', 0.5, 'rejected', 'action'),
+        (7, 0.5, 'rejected', 'action'),
+        ('7', 0.5, 'rejected', 'action'),
     ],
 )
 def test_mock_reports_status_with_original_id(

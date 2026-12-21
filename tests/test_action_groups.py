@@ -5,6 +5,7 @@ from types import ModuleType
 from unittest.mock import Mock
 
 import pytest
+from pydantic import ValidationError
 
 from config import ROBOT_ID
 from models import ACTION_GROUPS, RobotActionPlan, RobotCommand
@@ -32,3 +33,17 @@ def test_named_action_group_reaches_firmware(action, execute_command):
     assert wire_message == action.upper()
     assert execute_command(wire_message, mechdog) == (f'OK:{action.upper()}', True)
     mechdog.action_run.assert_called_once_with(action)
+
+
+@pytest.mark.parametrize('action', [7, '7'])
+def test_plan_rejects_numeric_action_ids(action):
+    with pytest.raises(ValidationError, match='action'):
+        RobotActionPlan.model_validate({
+            'actions': [{'action': action, 'duration_s': 0.5}],
+        })
+
+
+def test_firmware_rejects_numeric_action_id(execute_command):
+    mechdog = Mock()
+    assert execute_command('7', mechdog) == ('ERROR:INVALID_COMMAND', True)
+    assert not mechdog.mock_calls

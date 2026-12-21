@@ -19,11 +19,12 @@ MOVEMENTS = {
     "TURN_RIGHT": (50, -20),
 }
 
-action_group_list = { 1:"left_foot_kick" ,  2:"right_foot_kick" ,   3:"stand_four_legs",
-    4:"sit_dowm" ,        5:"go_prone" ,          6:"stand_two_legs" ,
-    7:"handshake" ,       8:"scrape_a_bow" ,      9:"nodding_motion" ,
-    10:"boxing" ,         11:"stretch_oneself" ,  12:"pee" ,
-    13:"press_up" ,       14:"rotation_pitch" ,   15:"rotation_roll" }
+ACTION_GROUPS = (
+    "left_foot_kick", "right_foot_kick", "stand_four_legs", "sit_dowm", "go_prone",
+    "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing",
+    "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
+)
+
 
 def connect_wifi():
     """Connect the ESP32 to the Wi-Fi network."""
@@ -67,14 +68,10 @@ def execute_command(command, mechdog):
         mechdog.move(0, 0)
         return "OK:SHUTDOWN", False
 
-    if isinstance(command, int):
-        action_group = action_group_list[command]
+    action_group = command.lower()
+    if action_group in ACTION_GROUPS:
         mechdog.move(0, 0)
         mechdog.action_run(action_group)
-        return f"OK:{action_group}", True
-    if command.lower() in action_group_list.values():
-        mechdog.move(0,0)
-        mechdog.action_run(command.lower())
         return f"OK:{command}", True
     try:
         action, duration_text = command.split(":", 1)
