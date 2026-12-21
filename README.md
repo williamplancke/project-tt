@@ -1,5 +1,14 @@
 # Doggy agent
 
+## Troubleshooting: UDP timeout / robot does not move
+
+A UDP timeout means the bridge received no reply. It does not establish whether the robot executed the command. Do not retry a movement to test connectivity.
+
+1. Set `SSID` and `PASSWORD` in `esp32/main.py` for your test network. Upload it as `main.py` on the ESP32 and reboot it. The serial console should show `Connected! Robot IP: ...` and `Listening on UDP port 5005`. If either line is missing, check the serial console for a startup error (including missing Hiwonder libraries or a Wi-Fi failure).
+2. Set `ROBOT_IP` in the PC's `.env` to the IP printed by the ESP32, and `ROBOT_UDP_PORT=5005` to match the firmware. Make sure the PC can reach the ESP32 on the local network; guest Wi-Fi or phone hotspots may isolate devices.
+3. Run `python robot_bridge.py --check`. This sends only `PING`; it does not use RabbitMQ or move the robot. `OK:PING` confirms the UDP round trip. If it times out, check whether `Received: PING` appears in the serial console. If it does not, check the IP, port, and network path to the robot. If it does, check for a firmware error or a blocked reply path. `ERROR:INVALID_COMMAND` can mean the board is still running older firmware.
+4. If the check passes, restart `python robot_bridge.py` to pick up any `.env` changes, with `mock_robot.py` stopped. For any subsequent supervised movement test, keep the robot clear of people and obstacles. If the ESP32 logs `Executing: FORWARD:1.0` and replies OK but the robot stays still, check servo power and the MechDog controller connection; the reply confirms software execution, not physical movement.
+
 ## Assignment
 
 Opdracht 3 – Doggy-agent (function calling → agentic AI)
