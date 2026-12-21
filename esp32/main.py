@@ -5,8 +5,8 @@ import time
 from HW_MechDog import MechDog
 
 # Configuration
-SSID = ""
-PASSWORD = ""
+SSID = "wpl"
+PASSWORD = "dontstealdata"
 
 UDP_PORT = 5005
 
@@ -43,6 +43,9 @@ def connect_wifi():
 
 def execute_command(command, mechdog):
     """Execute a command and return its result."""
+
+    if command == "PING":
+        return "OK:PING", True
 
     print("Executing:", command)
 
