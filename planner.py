@@ -10,7 +10,7 @@ pee, press_up, rotation_pitch, rotation_roll.
 Preserve requested duration EXACTLY, even if too long: NEVER clamp, shorten, or silently fix.
 For unsupported actions (turn, jump, dance, bark), keep the requested action name
 so downstream validation can reject it. Do not invent actions or durations. Spelling mistakes in your instructions are intentional, do not correct them.
-Forward and backward require a duration; if unspecified, use null (validation will reject it).
+Forward and backward require a duration from 0.1 to 1.0 seconds; if unspecified, use null (validation will reject it).
 Stop and named action groups take no duration; use null unless the user explicitly supplied one, which validation will reject.
 If no actions can be extracted, return {"actions": []}.
 Only extract instructions; do not claim the robot has moved.'''

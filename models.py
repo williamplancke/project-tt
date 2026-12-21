@@ -10,6 +10,9 @@ ACTION_GROUPS = (
     "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
 )
 ALLOWED_ACTIONS = ("forward", "backward", "stop", *ACTION_GROUPS)
+# Keep timed movement bounds in sync with esp32/main.py.
+MIN_MOVEMENT_DURATION_S = 0.1
+MAX_MOVEMENT_DURATION_S = 1.0
 ALLOWED_TOTAL_DURATION = 10
 ActionName = Literal[*ALLOWED_ACTIONS]  # type: ignore
 
@@ -33,7 +36,9 @@ class ProposedPlan(BaseModel):
 
 class RobotAction(BaseModel):
     action: ActionName
-    duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
+    duration_s: float | None = Field(
+        default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
+    )
 
     @model_validator(mode="after")
     def validate_duration(self):
@@ -61,7 +66,9 @@ class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
     action: ActionName
-    duration_s: float | None = Field(default=None, ge=0.1, le=3.0)
+    duration_s: float | None = Field(
+        default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
+    )
     created_at: datetime = Field(default_factory=utc_now)
 
 

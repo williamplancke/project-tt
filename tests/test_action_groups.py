@@ -8,7 +8,10 @@ import pytest
 from pydantic import ValidationError
 
 from config import ROBOT_ID
-from models import ACTION_GROUPS, RobotActionPlan, RobotCommand
+from models import (
+    ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
+    RobotActionPlan, RobotCommand,
+)
 from robot_bridge import to_udp_message
 from robot_consumer import validate_command
 
@@ -46,4 +49,21 @@ def test_plan_rejects_numeric_action_ids(action):
 def test_firmware_rejects_numeric_action_id(execute_command):
     mechdog = Mock()
     assert execute_command('7', mechdog) == ('ERROR:INVALID_COMMAND', True)
+    assert not mechdog.mock_calls
+
+
+@pytest.mark.parametrize('duration_s', [MIN_MOVEMENT_DURATION_S, MAX_MOVEMENT_DURATION_S])
+def test_firmware_accepts_host_movement_duration_bounds(duration_s, execute_command, monkeypatch):
+    monkeypatch.setitem(execute_command.__globals__, 'time', Mock())
+    plan = RobotActionPlan.model_validate({
+        'actions': [{'action': 'forward', 'duration_s': duration_s}],
+    })
+    command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
+    assert execute_command(to_udp_message(command), Mock()) == ('OK:FORWARD', True)
+
+
+def test_firmware_rejects_duration_just_above_host_limit(execute_command):
+    mechdog = Mock()
+    wire_message = f'FORWARD:{MAX_MOVEMENT_DURATION_S + 0.01}'
+    assert execute_command(wire_message, mechdog) == ('ERROR:INVALID_DURATION', True)
     assert not mechdog.mock_calls

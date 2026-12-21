@@ -16,7 +16,7 @@ from models import RobotCommand
         ('pee', None, 'acknowledged', 'Mock action finished'),
         ('pee', 0.5, 'rejected', 'Action groups must not have a duration'),
         ('forward', None, 'rejected', 'Movement requires a duration'),
-        ('forward', 4, 'rejected', 'duration_s'),
+        ('forward', 2, 'rejected', 'duration_s'),
         ('not_an_action', 0.5, 'rejected', 'action'),
         (7, 0.5, 'rejected', 'action'),
         ('7', 0.5, 'rejected', 'action'),
