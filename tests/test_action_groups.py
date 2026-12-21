@@ -1,12 +1,14 @@
 import runpy
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from types import ModuleType
 from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
 
+import planner
 from config import ROBOT_ID
 from models import (
     ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
@@ -60,6 +62,35 @@ def test_firmware_accepts_host_movement_duration_bounds(duration_s, execute_comm
     })
     command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
     assert execute_command(to_udp_message(command), Mock()) == ('OK:FORWARD', True)
+
+
+@pytest.mark.parametrize(('request_text', 'action', 'turn_angle'), [
+    ('Draai 0,5 seconde naar links.', 'turn_left', 20),
+    ('Draai 0,5 seconde naar rechts.', 'turn_right', -20),
+])
+def test_turn_from_planner_output_reaches_firmware(
+    request_text, action, turn_angle, execute_command, monkeypatch,
+):
+    response = SimpleNamespace(message=SimpleNamespace(
+        content=f'{{"actions": [{{"action": "{action}", "duration_s": 0.5}}]}}',
+    ))
+    client = Mock()
+    client.chat.return_value = response
+    monkeypatch.setattr(planner, 'Client', Mock(return_value=client))
+    monkeypatch.setattr(planner, 'OLLAMA_MODEL', 'stub')
+    clock = Mock()
+    monkeypatch.setitem(execute_command.__globals__, 'time', clock)
+
+    plan = planner.plan_from_text(request_text)
+    command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
+    validated = validate_command(command.model_dump_json().encode('utf-8'))
+    mechdog = Mock()
+
+    wire_message = to_udp_message(validated)
+    assert wire_message == f'{action.upper()}:0.5'
+    assert execute_command(wire_message, mechdog) == (f'OK:{action.upper()}', True)
+    assert [entry.args for entry in mechdog.move.call_args_list] == [(50, turn_angle), (0, 0)]
+    clock.sleep.assert_called_once_with(0.5)
 
 
 def test_firmware_rejects_duration_just_above_host_limit(execute_command):

@@ -7,6 +7,8 @@ from models import ProposedPlan, RobotActionPlan
     [{'action':'forward','duration_s':1.01}],
     [{'action':'backward','duration_s':0.09}],
     [{'action':'turn','duration_s':0.5}],
+    [{'action':'turn_left'}],
+    [{'action':'turn_right','duration_s':1.01}],
     [{'action':'forward'}],
     [{'action':'stop','duration_s':0.5}],
     [{'action':'forward','duration_s':0.1}] * 7,

@@ -1,18 +1,21 @@
 from ollama import Client
 from pydantic import ValidationError
 from config import OLLAMA_MODEL
-from models import ProposedPlan, RobotActionPlan
+from models import (
+    ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
+    ProposedPlan, RobotActionPlan,
+)
 
-SYSTEM_PROMPT = '''You extract robot actions from a user's request.
-Return JSON matching the provided schema. Allowed robot actions: forward, backward, stop, left_foot_kick, right_foot_kick,
-stand_four_legs, sit_dowm, go_prone, stand_two_legs, handshake, scrape_a_bow, nodding_motion, boxing, stretch_oneself,
-pee, press_up, rotation_pitch, rotation_roll.
+SYSTEM_PROMPT = f'''You extract robot actions from a user's request.
+Return JSON matching the provided schema. Allowed robot actions: {', '.join(ALLOWED_ACTIONS)}.
 Preserve requested duration EXACTLY, even if too long: NEVER clamp, shorten, or silently fix.
-For unsupported actions (turn, jump, dance, bark), keep the requested action name
+Map explicit left and right turns to turn_left and turn_right (e.g. "turn left" and "turn right").
+If a turn has no direction, keep it as turn so validation rejects it; do not guess.
+For unsupported actions (jump, dance, bark), keep the requested action name
 so downstream validation can reject it. Do not invent actions or durations. Spelling mistakes in your instructions are intentional, do not correct them.
-Forward and backward require a duration from 0.1 to 1.0 seconds; if unspecified, use null (validation will reject it).
+Timed movements ({', '.join(TIMED_MOVEMENTS)}) require a duration from {MIN_MOVEMENT_DURATION_S} to {MAX_MOVEMENT_DURATION_S} seconds; if unspecified, use null (validation will reject it).
 Stop and named action groups take no duration; use null unless the user explicitly supplied one, which validation will reject.
-If no actions can be extracted, return {"actions": []}.
+If no actions can be extracted, return {{"actions": []}}.
 Only extract instructions; do not claim the robot has moved.'''
 
 def plan_from_text(message: str) -> RobotActionPlan:

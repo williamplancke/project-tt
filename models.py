@@ -9,7 +9,8 @@ ACTION_GROUPS = (
     "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing",
     "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
 )
-ALLOWED_ACTIONS = ("forward", "backward", "stop", *ACTION_GROUPS)
+TIMED_MOVEMENTS = ("forward", "backward", "turn_left", "turn_right")
+ALLOWED_ACTIONS = (*TIMED_MOVEMENTS, "stop", *ACTION_GROUPS)
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
 MAX_MOVEMENT_DURATION_S = 1.0
@@ -46,7 +47,7 @@ class RobotAction(BaseModel):
             raise ValueError("STOP must not have a duration")
         if self.action in ACTION_GROUPS and self.duration_s is not None:
             raise ValueError("Action groups must not have a duration")
-        if self.action != "stop" and self.action not in ACTION_GROUPS and self.duration_s is None:
+        if self.action in TIMED_MOVEMENTS and self.duration_s is None:
             raise ValueError("Movement requires a duration")
         return self
 
