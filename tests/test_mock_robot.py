@@ -13,9 +13,10 @@ from models import RobotCommand
 @pytest.mark.parametrize(
     ('action', 'duration_s', 'expected_status', 'expected_detail'),
     [
-        ('pee', 0.5, 'acknowledged', 'Mock action finished'),
-        ('pee', None, 'rejected', 'Movement requires a duration'),
-        ('pee', 4, 'rejected', 'duration_s'),
+        ('pee', None, 'acknowledged', 'Mock action finished'),
+        ('pee', 0.5, 'rejected', 'Action groups must not have a duration'),
+        ('forward', None, 'rejected', 'Movement requires a duration'),
+        ('forward', 4, 'rejected', 'duration_s'),
         ('not_an_action', 0.5, 'rejected', 'action'),
     ],
 )
@@ -27,7 +28,7 @@ def test_mock_reports_status_with_original_id(
     publish_status = Mock()
     monkeypatch.setattr(robot_consumer, 'publish_status', publish_status)
     channel = Mock()
-    command = RobotCommand(robot_id=ROBOT_ID, action='pee', duration_s=0.5)
+    command = RobotCommand(robot_id=ROBOT_ID, action='pee')
     # Modify the raw payload to exercise consumer-side rejection of invalid input.
     payload = command.model_dump(mode='json')
     payload.update(action=action, duration_s=duration_s)

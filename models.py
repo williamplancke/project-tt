@@ -4,9 +4,12 @@ from typing import Literal, Annotated
 from uuid import uuid4
 from pydantic import BaseModel, Field, model_validator
 
-ALLOWED_ACTIONS = ("forward", "backward", "stop", "left_foot_kick", "right_foot_kick",
-"stand_four_legs", "sit_dowm", "go_prone", "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing", "stretch_oneself", 
-"pee", "press_up", "rotation_pitch", "rotation_roll")
+ACTION_GROUPS = (
+    "left_foot_kick", "right_foot_kick", "stand_four_legs", "sit_dowm", "go_prone",
+    "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing",
+    "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
+)
+ALLOWED_ACTIONS = ("forward", "backward", "stop", *ACTION_GROUPS)
 ALLOWED_TOTAL_DURATION = 10
 def new_command_id() -> str:
     return str(uuid4())
@@ -33,7 +36,9 @@ class RobotAction(BaseModel):
     def validate_duration(self):
         if self.action == "stop" and self.duration_s is not None:
             raise ValueError("STOP must not have a duration")
-        if self.action != "stop" and self.duration_s is None:
+        if self.action in ACTION_GROUPS and self.duration_s is not None:
+            raise ValueError("Action groups must not have a duration")
+        if self.action != "stop" and self.action not in ACTION_GROUPS and self.duration_s is None:
             raise ValueError("Movement requires a duration")
         return self
 

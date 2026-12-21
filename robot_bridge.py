@@ -2,12 +2,13 @@
 import argparse
 import socket
 from config import ROBOT_IP, ROBOT_UDP_PORT, UDP_TIMEOUT_SECONDS
+from models import ACTION_GROUPS
 from robot_consumer import consume_commands, validate_command, command_id_from_body, finish_command
 
 
 def to_udp_message(command):
-    if command.action == "stop":
-        return "STOP"
+    if command.action == "stop" or command.action in ACTION_GROUPS:
+        return command.action.upper()
     return f"{command.action.upper()}:{command.duration_s}"
 
 
