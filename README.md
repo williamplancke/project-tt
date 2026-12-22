@@ -15,11 +15,11 @@
 1. Start LavinMQ with: `docker compose -f 'docker-compose.yml' up --build`
 2. Activate the Python environment: `.\venv\Scripts\Activate.ps1`
 3. Start either the mock robot or robot bridge:
-   - Mock robot: `python ./mock_robot.py`
-   - Bridge: `python ./robot_bridge.py`
+   - Mock robot: `python -m robot.mock`
+   - Bridge: `python -m robot.bridge`
 4. Then start either the CLI or web application:
-   - CLI: `python ./ai_cli.py`
-   - Web app: `uvicorn chatbot:app --host 127.0.0.1 --port 8000`
+   - CLI: `python -m cli.main`
+   - Web app: `uvicorn gui.main:app --host 127.0.0.1 --port 8000`
 
 ## Troubleshooting
 ### UDP timeout / robot does not move

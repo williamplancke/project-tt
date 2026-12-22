@@ -1,7 +1,7 @@
 """Execute a validated plan sequentially and stop on uncertain outcomes."""
-from config import ROBOT_ID
-from messaging import send_action
-from models import RobotActionPlan
+from shared.config import ROBOT_ID
+from shared.messaging import send_action
+from shared.models import RobotActionPlan
 
 
 def execute_plan(plan: RobotActionPlan) -> list[dict]:

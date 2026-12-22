@@ -7,14 +7,14 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
-import planner
-from config import ROBOT_ID
-from models import (
+import shared.planner
+from shared.config import ROBOT_ID
+from shared.models import (
     ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
     RobotActionPlan, RobotCommand,
 )
-from robot_bridge import to_udp_message
-from robot_consumer import validate_command
+from robot.bridge import to_udp_message
+from robot.consumer import validate_command
 
 
 @pytest.fixture
@@ -138,12 +138,12 @@ def test_turn_from_planner_output_reaches_firmware(
     ))
     client = Mock()
     client.chat.return_value = response
-    monkeypatch.setattr(planner, 'Client', Mock(return_value=client))
-    monkeypatch.setattr(planner, 'OLLAMA_MODEL', 'stub')
+    monkeypatch.setattr(shared.planner, 'Client', Mock(return_value=client))
+    monkeypatch.setattr(shared.planner, 'OLLAMA_MODEL', 'stub')
     clock = Mock()
     monkeypatch.setitem(execute_command.__globals__, 'time', clock)
 
-    plan = planner.plan_from_text(request_text)
+    plan = shared.planner.plan_from_text(request_text)
     command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
     validated = validate_command(command.model_dump_json().encode('utf-8'))
     mechdog = Mock()

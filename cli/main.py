@@ -1,6 +1,6 @@
 from pydantic import ValidationError
-from planner import plan_from_text, explain_rejection
-from runner import execute_plan
+from shared.planner import plan_from_text, explain_rejection
+from shared.runner import execute_plan
 
 def main():
     print('MechDog AI CLI — type exit to quit')

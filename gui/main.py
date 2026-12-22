@@ -4,15 +4,15 @@ from html import escape
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
-from planner import plan_from_text, explain_rejection
-from proposal_store import save_proposal, take_proposal, cancel_proposal, EXECUTION_LOCK
-from runner import execute_plan
+from shared.planner import plan_from_text, explain_rejection
+from shared.proposal_store import save_proposal, take_proposal, cancel_proposal, EXECUTION_LOCK
+from shared.runner import execute_plan
 
 app = FastAPI(title="MechDog AI Chatbot")
 
 
 def render_page(content: str):
-    with open("templates/index.html", encoding="utf-8") as template_file:
+    with open("web-app/templates/index.html", encoding="utf-8") as template_file:
         template = template_file.read()
     return HTMLResponse(template.replace("{{CONTENT}}", content))
 

@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 
 # Load project .env before reading any configuration values.
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
+load_dotenv(dotenv_path='.env')
 
 AMQP_URL = os.getenv("AMQP_URL", "amqp://guest:guest@127.0.0.1:5672/%2F")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "").strip()

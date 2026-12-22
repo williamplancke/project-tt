@@ -1,9 +1,9 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
 import json
 from datetime import datetime, timezone
-from config import COMMAND_MAX_AGE_SECONDS, ROBOT_ID, COMMAND_QUEUE
-from messaging import declare_queues, open_connection, publish_status
-from models import RobotAction, RobotCommand, RobotStatus
+from shared.config import COMMAND_MAX_AGE_SECONDS, ROBOT_ID, COMMAND_QUEUE
+from shared.messaging import declare_queues, open_connection, publish_status
+from shared.models import RobotAction, RobotCommand, RobotStatus
 
 
 def validate_command(body: bytes) -> RobotCommand:

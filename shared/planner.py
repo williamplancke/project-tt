@@ -1,7 +1,7 @@
 from ollama import Client
 from pydantic import ValidationError
-from config import OLLAMA_MODEL
-from models import (
+from shared.config import OLLAMA_MODEL
+from shared.models import (
     ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
     ProposedPlan, RobotActionPlan,
 )
