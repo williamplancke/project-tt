@@ -11,6 +11,7 @@ PASSWORD = "dontstealdata"
 UDP_PORT = 5005
 
 MAX_DURATION = 1.0
+ACTION_GROUP_TIMEOUT_MS = 10000
 
 MOVEMENTS = {
     "FORWARD": (40, 0),
@@ -48,7 +49,7 @@ def connect_wifi():
 
 
 def execute_command(command, mechdog):
-    """Execute a command and return its result."""
+    """Return (response, keep_running); None defers an action group's reply."""
 
     if command == "PING":
         return "OK:PING", True
@@ -70,9 +71,13 @@ def execute_command(command, mechdog):
 
     action_group = command.lower()
     if action_group in ACTION_GROUPS:
-        mechdog.move(0, 0)
-        mechdog.action_run(action_group)
-        return f"OK:{command}", True
+        # Timed movement already stops in its finally block. A new move
+        # command here can leave the controller busy when the group starts.
+        if not mechdog.action_is_over():
+            return "ERROR:ACTION_BUSY", True
+        if mechdog.action_run(action_group) is False:
+            return "ERROR:ACTION_REJECTED", True
+        return None, True
     try:
         action, duration_text = command.split(":", 1)
         duration = float(duration_text)
@@ -84,6 +89,8 @@ def execute_command(command, mechdog):
 
     if not 0.1 <= duration <= MAX_DURATION:
         return "ERROR:INVALID_DURATION", True
+    if not mechdog.action_is_over():
+        return "ERROR:ACTION_BUSY", True
 
     step_length, turn_angle = MOVEMENTS[action]
 
@@ -96,6 +103,20 @@ def execute_command(command, mechdog):
     return "OK:" + action, True
 
 
+def poll_action_group(sock, mechdog, pending):
+    command, address, started_at, saw_running = pending
+    if time.ticks_diff(time.ticks_ms(), started_at) >= ACTION_GROUP_TIMEOUT_MS:
+        sock.sendto(b"ERROR:ACTION_TIMEOUT", address)
+        return None
+    if not mechdog.action_is_over():
+        return command, address, started_at, True
+    if saw_running:
+        sock.sendto(f"OK:{command}".encode("utf-8"), address)
+        return None
+    # An immediate True after dispatch can mean the animation has not started yet.
+    return pending
+
+
 def start_udp_server(mechdog):
     """Listen for UDP commands until shutdown."""
 
@@ -103,13 +124,16 @@ def start_udp_server(mechdog):
 
     try:
         sock.bind(("0.0.0.0", UDP_PORT))
-        sock.settimeout(0.1)
+        sock.settimeout(0.02)
 
         print("Listening on UDP port", UDP_PORT)
 
         running = True
+        pending = None
 
         while running:
+            if pending is not None:
+                pending = poll_action_group(sock, mechdog, pending)
             try:
                 data, address = sock.recvfrom(128)
             except OSError:
@@ -118,9 +142,19 @@ def start_udp_server(mechdog):
             command = data.decode("utf-8").strip().upper()
             print("Received:", command, "from", address)
 
+            if pending is not None and command != "PING":
+                if command not in ("STOP", "SHUTDOWN"):
+                    sock.sendto(b"ERROR:ACTION_BUSY", address)
+                    continue
+                mechdog.stop_action()
+                sock.sendto(b"ERROR:ACTION_INTERRUPTED", pending[1])
+                pending = None
+
             response, running = execute_command(command, mechdog)
-            
-            sock.sendto(response.encode("utf-8"), address)
+            if response is None:
+                pending = (command, address, time.ticks_ms(), False)
+            else:
+                sock.sendto(response.encode("utf-8"), address)
 
     finally:
         mechdog.move(0, 0)

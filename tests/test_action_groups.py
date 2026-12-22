@@ -1,8 +1,7 @@
 import runpy
 import sys
 from pathlib import Path
-from types import SimpleNamespace
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -36,8 +35,71 @@ def test_named_action_group_reaches_firmware(action, execute_command):
 
     wire_message = to_udp_message(validated)
     assert wire_message == action.upper()
-    assert execute_command(wire_message, mechdog) == (f'OK:{action.upper()}', True)
+    assert execute_command(wire_message, mechdog) == (None, True)
     mechdog.action_run.assert_called_once_with(action)
+    mechdog.move.assert_not_called()
+
+
+def test_udp_server_waits_for_action_to_start_and_finish(execute_command, monkeypatch):
+    firmware = execute_command.__globals__
+    clock = Mock(ticks_ms=Mock(return_value=100), ticks_diff=Mock(return_value=0))
+    monkeypatch.setitem(firmware, 'time', clock)
+    sock = Mock()
+    sock.recvfrom.side_effect = [
+        (b'PEE', ('client', 1)),
+        (b'PING', ('client', 2)),
+        (b'BACKWARD:1.0', ('client', 3)),
+        (b'BACKWARD:1.0', ('client', 4)),
+        (b'SHUTDOWN', ('client', 5)),
+    ]
+    monkeypatch.setitem(firmware, 'socket', Mock(socket=Mock(return_value=sock)))
+    mechdog = Mock()
+    mechdog.action_is_over.side_effect = [True, True, False, True, True]
+
+    firmware['start_udp_server'](mechdog)
+
+    assert [entry.args for entry in sock.sendto.call_args_list] == [
+        (b'OK:PING', ('client', 2)),
+        (b'ERROR:ACTION_BUSY', ('client', 3)),
+        (b'OK:PEE', ('client', 1)),
+        (b'OK:BACKWARD', ('client', 4)),
+        (b'OK:SHUTDOWN', ('client', 5)),
+    ]
+    assert [entry.args for entry in mechdog.move.call_args_list].count((-40, 0)) == 1
+
+
+def test_udp_stop_interrupts_pending_action_group(execute_command, monkeypatch):
+    firmware = execute_command.__globals__
+    monkeypatch.setitem(firmware, 'time', Mock(ticks_diff=Mock(return_value=0)))
+    sock = Mock()
+    sock.recvfrom.side_effect = [
+        (b'PEE', ('client', 1)),
+        (b'STOP', ('client', 2)),
+        (b'SHUTDOWN', ('client', 3)),
+    ]
+    monkeypatch.setitem(firmware, 'socket', Mock(socket=Mock(return_value=sock)))
+    mechdog = Mock()
+    mechdog.action_is_over.side_effect = [True, False]
+
+    firmware['start_udp_server'](mechdog)
+
+    mechdog.stop_action.assert_called_once_with()
+    assert [entry.args for entry in sock.sendto.call_args_list] == [
+        (b'ERROR:ACTION_INTERRUPTED', ('client', 1)),
+        (b'OK:STOP', ('client', 2)),
+        (b'OK:SHUTDOWN', ('client', 3)),
+    ]
+
+
+def test_action_group_times_out_without_acknowledgment(execute_command, monkeypatch):
+    firmware = execute_command.__globals__
+    clock = Mock(ticks_diff=Mock(return_value=firmware['ACTION_GROUP_TIMEOUT_MS']))
+    monkeypatch.setitem(firmware, 'time', clock)
+    sock = Mock()
+    pending = ('PEE', ('client', 1), 0, False)
+
+    assert firmware['poll_action_group'](sock, Mock(), pending) is None
+    sock.sendto.assert_called_once_with(b'ERROR:ACTION_TIMEOUT', ('client', 1))
 
 
 @pytest.mark.parametrize('action', [7, '7'])
