@@ -2,13 +2,24 @@
 ## Installation
 *The following instruction are for Windows*
 
-- Install the latest [Python install manager](https://www.python.org/downloads/)
-- Install python 3.15: `py install 3.15`
-- Create a new virtual environment: `py -3.15 -m venv venv`
-- Activate the environment: `.\venv\Scripts\Activate.ps1`
-- Install project dependencies: `pip install -r .\requirements.txt`
+1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+2. Install [Ollama](https://docs.ollama.com/windows)
+3. Install the latest [Python install manager](https://www.python.org/downloads/)
+4. Install python 3.15: `py install 3.15`
+5. Create a new virtual environment: `py -3.15 -m venv venv`
+6. Activate the environment: `.\venv\Scripts\Activate.ps1`
+7. Install project dependencies: `pip install -r .\requirements.txt`
+8. Make a copy of `.env.example` and name it `.env`
 
 ## Running
+1. Start LavinMQ with: `docker compose -f 'docker-compose.yml' up --build`
+2. Activate the Python environment: `.\venv\Scripts\Activate.ps1`
+3. Start either the mock robot or robot bridge:
+   - Mock robot: `python ./mock_robot.py`
+   - Bridge: `python ./robot_bridge.py`
+4. Then start either the CLI or web application:
+   - CLI: `python ./ai_cli.py`
+   - Web app: `uvicorn chatbot:app --host 127.0.0.1 --port 8000`
 
 ## Troubleshooting
 ### UDP timeout / robot does not move
