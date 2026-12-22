@@ -1,9 +1,9 @@
 """Translate AMQP commands into UDP for the ESP32 MechDog."""
 import argparse
 import socket
-from config import ROBOT_IP, ROBOT_UDP_PORT, UDP_TIMEOUT_SECONDS
-from models import ACTION_GROUPS
-from robot_consumer import consume_commands, validate_command, command_id_from_body, finish_command
+from shared.config import ROBOT_IP, ROBOT_UDP_PORT, UDP_TIMEOUT_SECONDS
+from shared.models import ACTION_GROUPS
+from robot.consumer import consume_commands, validate_command, command_id_from_body, finish_command
 
 
 def to_udp_message(command):

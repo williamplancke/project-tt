@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 from uuid import uuid4
-from config import PROPOSAL_LIFETIME_SECONDS
+from shared.config import PROPOSAL_LIFETIME_SECONDS
 
 PROPOSALS = {}
 PROPOSALS_LOCK = Lock()

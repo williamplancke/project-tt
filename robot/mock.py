@@ -1,7 +1,7 @@
 """Run instead of robot_bridge.py, never simultaneously."""
 import time
-from config import MOCK_MODE
-from robot_consumer import consume_commands, validate_command, command_id_from_body, finish_command
+from shared.config import MOCK_MODE
+from robot.consumer import consume_commands, validate_command, command_id_from_body, finish_command
 
 
 def on_command(channel, method, properties, body):

@@ -6,8 +6,8 @@ A fixed status queue is not suitable for competing independent consumers.
 import time
 from threading import Lock
 import pika
-from config import AMQP_URL, COMMAND_QUEUE, STATUS_QUEUE, STATUS_TIMEOUT_SECONDS
-from models import RobotAction, RobotCommand, RobotStatus
+from shared.config import AMQP_URL, COMMAND_QUEUE, STATUS_QUEUE, STATUS_TIMEOUT_SECONDS
+from shared.models import RobotAction, RobotCommand, RobotStatus
 
 COMMAND_LOCK = Lock()
 
