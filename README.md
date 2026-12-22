@@ -1,4 +1,15 @@
 # Doggy agent
+## Installation
+*The following instruction are for Windows*
+
+- Install the latest [Python install manager](https://www.python.org/downloads/)
+- Install python 3.15: `py install 3.15`
+- Create a new virtual environment: `py -3.15 -m venv venv`
+- Activate the environment: `.\venv\Scripts\Activate.ps1`
+- Install project dependencies: `pip install -r .\requirements.txt`
+
+## Running
+
 ## Troubleshooting
 ### UDP timeout / robot does not move
 
