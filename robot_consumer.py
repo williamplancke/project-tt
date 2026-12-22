@@ -1,6 +1,6 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
+import json
 from datetime import datetime, timezone
-from pydantic import ValidationError
 from config import COMMAND_MAX_AGE_SECONDS, ROBOT_ID, COMMAND_QUEUE
 from messaging import declare_queues, open_connection, publish_status
 from models import RobotAction, RobotCommand, RobotStatus
@@ -20,10 +20,13 @@ def validate_command(body: bytes) -> RobotCommand:
 
 
 def command_id_from_body(body: bytes) -> str:
+    # Keep the correlation ID even when another command field is rejected.
     try:
-        return RobotCommand.model_validate_json(body).command_id
-    except ValidationError:
+        payload = json.loads(body)
+    except ValueError:
         return "invalid"
+    command_id = payload.get("command_id") if isinstance(payload, dict) else None
+    return command_id if isinstance(command_id, str) and command_id else "invalid"
 
 
 def consume_commands(on_message):

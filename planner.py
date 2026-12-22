@@ -1,15 +1,21 @@
 from ollama import Client
 from pydantic import ValidationError
 from config import OLLAMA_MODEL
-from models import ProposedPlan, RobotActionPlan
+from models import (
+    ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
+    ProposedPlan, RobotActionPlan,
+)
 
-SYSTEM_PROMPT = '''You extract robot actions from a user's request.
-Return JSON matching the provided schema. Allowed robot actions: forward, backward, stop.
+SYSTEM_PROMPT = f'''You extract robot actions from a user's request.
+Return JSON matching the provided schema. Allowed robot actions: {', '.join(ALLOWED_ACTIONS)}.
 Preserve requested duration EXACTLY, even if too long: NEVER clamp, shorten, or silently fix.
-For unsupported actions (turn, jump, dance, bark), keep the requested action name
-so downstream validation can reject it. Do not invent actions or durations.
-If movement duration is unspecified, use null (validation will reject it).
-If no actions can be extracted, return {"actions": []}.
+Map explicit left and right turns to turn_left and turn_right (e.g. "turn left" and "turn right").
+If a turn has no direction, keep it as turn so validation rejects it; do not guess.
+For unsupported actions (jump, dance, bark), keep the requested action name
+so downstream validation can reject it. Do not invent actions or durations. Spelling mistakes in your instructions are intentional, do not correct them.
+Timed movements ({', '.join(TIMED_MOVEMENTS)}) require a duration from {MIN_MOVEMENT_DURATION_S} to {MAX_MOVEMENT_DURATION_S} seconds; if unspecified, use null (validation will reject it).
+Stop and named action groups take no duration; use null unless the user explicitly supplied one, which validation will reject.
+If no actions can be extracted, return {{"actions": []}}.
 Only extract instructions; do not claim the robot has moved.'''
 
 def plan_from_text(message: str) -> RobotActionPlan:
