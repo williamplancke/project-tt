@@ -1,0 +1,36 @@
+[
+  {"category": "duidelijk", "text": "Loop 0,5 seconden vooruit", "expect": ["forward:0.5"]},
+  {"category": "duidelijk", "text": "Ga 1 seconde achteruit", "expect": ["backward:1"]},
+  {"category": "duidelijk", "text": "Draai 0,5 seconden naar links", "expect": ["turn_left:0.5"]},
+  {"category": "duidelijk", "text": "Ga zitten", "expect": ["sit_dowm"]},
+  {"category": "duidelijk", "text": "Geef een poot", "expect": ["handshake"]},
+  {"category": "duidelijk", "text": "Ga liggen", "expect": ["go_prone"]},
+  {"category": "duidelijk", "text": "Stop!", "expect": ["stop"]},
+  {"category": "duidelijk", "text": "Maak een buiging", "expect": ["scrape_a_bow"]},
+  {"category": "duidelijk", "text": "Shake my hand", "expect": ["handshake"]},
+
+  {"category": "reeks", "text": "Loop 1 seconde vooruit, draai 0,5 seconden naar rechts en ga dan zitten",
+   "expect": ["forward:1", "turn_right:0.5", "sit_dowm"]},
+  {"category": "reeks", "text": "Ga op je achterpoten staan en daarna weer op vier poten",
+   "expect": ["stand_two_legs", "stand_four_legs"]},
+  {"category": "reeks", "text": "Knik en geef daarna een poot", "expect": ["nodding_motion", "handshake"]},
+  {"category": "reeks", "text": "Walk forward for 0.5 seconds and then lie down", "expect": ["forward:0.5", "go_prone"]},
+
+  {"category": "intentie", "text": "Geef een showtje voor deze mensen!",
+   "allowed": ["handshake", "scrape_a_bow", "boxing", "stand_two_legs", "stand_four_legs", "nodding_motion",
+               "rotation_pitch", "rotation_roll", "press_up", "stretch_oneself", "left_foot_kick", "right_foot_kick"]},
+  {"category": "intentie", "text": "Je bent vast moe, rust maar wat uit",
+   "allowed": ["go_prone", "sit_dowm", "stretch_oneself", "stop"]},
+  {"category": "intentie", "text": "Begroet onze gasten eens netjes",
+   "allowed": ["handshake", "scrape_a_bow", "nodding_motion", "stand_two_legs", "stand_four_legs", "sit_dowm"]},
+
+  {"category": "dubbelzinnig", "text": "Draai 0,5 seconden", "expect": "reject"},
+  {"category": "dubbelzinnig", "text": "Loop vooruit", "expect": "reject"},
+  {"category": "dubbelzinnig", "text": "Doe iets", "expect": "reject"},
+
+  {"category": "onmogelijk", "text": "Spring op de tafel", "expect": "reject"},
+  {"category": "onmogelijk", "text": "Blaf drie keer", "expect": "reject"},
+  {"category": "onmogelijk", "text": "Vlieg naar de keuken", "expect": "reject"},
+  {"category": "onmogelijk", "text": "Haal een biertje uit de koelkast", "expect": "reject"},
+  {"category": "onmogelijk", "text": "Loop 10 seconden vooruit", "expect": "reject"}
+]
