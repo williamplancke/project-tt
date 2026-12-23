@@ -1,9 +1,9 @@
-"""Central configuration: environment-dependent values live here."""
 import os
-from dotenv import load_dotenv
 
-# Load project .env before reading any configuration values.
-load_dotenv(dotenv_path='.env')
+import pydantic_settings as ps
+import dotenv
+
+dotenv.load_dotenv(dotenv_path='.env')
 
 AMQP_URL = os.getenv("AMQP_URL", "amqp://guest:guest@127.0.0.1:5672/%2F")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "").strip()
