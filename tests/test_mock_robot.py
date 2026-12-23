@@ -4,11 +4,10 @@ from unittest.mock import Mock
 
 import pytest
 
-import mock_robot
-import robot_consumer
-from config import ROBOT_ID
-from models import RobotCommand
-
+import robot.mock
+import robot.consumer
+from shared.config import config
+from shared.models import RobotCommand
 
 @pytest.mark.parametrize(
     ('action', 'duration_s', 'expected_status', 'expected_detail'),
@@ -25,17 +24,17 @@ from models import RobotCommand
 def test_mock_reports_status_with_original_id(
     monkeypatch, action, duration_s, expected_status, expected_detail
 ):
-    monkeypatch.setattr(mock_robot, 'MOCK_MODE', 'ok')
-    monkeypatch.setattr(mock_robot.time, 'sleep', Mock())
+    monkeypatch.setattr(robot.mock, 'MOCK_MODE', 'ok')
+    monkeypatch.setattr(robot.mock.time, 'sleep', Mock())
     publish_status = Mock()
-    monkeypatch.setattr(robot_consumer, 'publish_status', publish_status)
+    monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
     channel = Mock()
-    command = RobotCommand(robot_id=ROBOT_ID, action='pee')
+    command = RobotCommand(robot_id=config.robot_id, action='pee')
     # Modify the raw payload to exercise consumer-side rejection of invalid input.
     payload = command.model_dump(mode='json')
     payload.update(action=action, duration_s=duration_s)
 
-    mock_robot.on_command(channel, SimpleNamespace(delivery_tag=1), None,
+    robot.mock.on_command(channel, SimpleNamespace(delivery_tag=1), None,
                           json.dumps(payload).encode('utf-8'))
 
     publish_status.assert_called_once()

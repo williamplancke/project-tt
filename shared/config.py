@@ -40,4 +40,5 @@ try:
     config = Config()
 except p.ValidationError:
     logging.critical('Invalid configuration', exc_info=True)
+    
     raise SystemExit(1)
