@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 import shared.planner
-from shared.config import ROBOT_ID
+from shared.config import config
 from shared.models import (
     ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
     RobotActionPlan, RobotCommand,
@@ -29,7 +29,7 @@ def execute_command(monkeypatch):
 @pytest.mark.parametrize('action', ACTION_GROUPS)
 def test_named_action_group_reaches_firmware(action, execute_command):
     plan = RobotActionPlan.model_validate({'actions': [{'action': action}]})
-    command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
     validated = validate_command(command.model_dump_json().encode('utf-8'))
     mechdog = Mock()
 
@@ -122,7 +122,7 @@ def test_firmware_accepts_host_movement_duration_bounds(duration_s, execute_comm
     plan = RobotActionPlan.model_validate({
         'actions': [{'action': 'forward', 'duration_s': duration_s}],
     })
-    command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
     assert execute_command(to_udp_message(command), Mock()) == ('OK:FORWARD', True)
 
 
@@ -144,7 +144,7 @@ def test_turn_from_planner_output_reaches_firmware(
     monkeypatch.setitem(execute_command.__globals__, 'time', clock)
 
     plan = shared.planner.plan_from_text(request_text)
-    command = RobotCommand(robot_id=ROBOT_ID, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
     validated = validate_command(command.model_dump_json().encode('utf-8'))
     mechdog = Mock()
 

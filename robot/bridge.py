@@ -1,21 +1,19 @@
 """Translate AMQP commands into UDP for the ESP32 MechDog."""
 import argparse
 import socket
-from shared.config import ROBOT_IP, ROBOT_UDP_PORT, UDP_TIMEOUT_SECONDS
+from shared.config import config
 from shared.models import ACTION_GROUPS
 from robot.consumer import consume_commands, validate_command, command_id_from_body, finish_command
-
 
 def to_udp_message(command):
     if command.action == "stop" or command.action in ACTION_GROUPS:
         return command.action.upper()
     return f"{command.action.upper()}:{command.duration_s}"
 
-
 def udp_request(message):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-        udp_socket.settimeout(UDP_TIMEOUT_SECONDS)
-        udp_socket.connect((ROBOT_IP, ROBOT_UDP_PORT))
+        udp_socket.settimeout(config.udp_timeout_s)
+        udp_socket.connect((config.robot_ip, config.robot_udp_port))
         udp_socket.send(message.encode("utf-8"))
         response = udp_socket.recv(128)
     return response.decode("utf-8", errors="replace").strip().upper()
@@ -45,7 +43,7 @@ def on_command(channel, method, properties, body):
 
 
 def check_connection():
-    target = f"{ROBOT_IP}:{ROBOT_UDP_PORT}"
+    target = f"{config.robot_ip}:{config.robot_udp_port}"
     print(f"Checking UDP {target} with PING (no movement)")
     try:
         reply = udp_request("PING")
@@ -68,7 +66,7 @@ def main():
     if parser.parse_args().check:
         return check_connection()
 
-    print(f"Bridge started: UDP {ROBOT_IP}:{ROBOT_UDP_PORT}")
+    print(f"Bridge started: UDP {config.robot_ip}:{config.robot_udp_port}")
     print("Do not start mock_robot.py simultaneously.")
     try:
         consume_commands(on_command)

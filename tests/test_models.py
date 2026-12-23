@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from models import ProposedPlan, RobotActionPlan
+from shared.models import ProposedPlan, RobotActionPlan
 
 @pytest.mark.parametrize('actions', [
     [{'action':'forward','duration_s':10}],
