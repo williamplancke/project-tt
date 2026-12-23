@@ -3,10 +3,12 @@
 Teaching constraint: run one AI-app instance, with one active command at a time.
 A fixed status queue is not suitable for competing independent consumers.
 """
-import time
 from threading import Lock
+import time
+
 import pika
-from shared.config import AMQP_URL, COMMAND_QUEUE, STATUS_QUEUE, STATUS_TIMEOUT_SECONDS
+
+import shared.config as config
 from shared.models import RobotAction, RobotCommand, RobotStatus
 
 COMMAND_LOCK = Lock()
