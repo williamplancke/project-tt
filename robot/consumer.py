@@ -1,10 +1,12 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
 import json
+from typing import Callable
 from datetime import datetime, timezone
 from shared.config import config
 from shared.messaging import declare_queues, open_connection, publish_status
 from shared.models import RobotAction, RobotCommand, RobotStatus
-
+from pika.adapters.blocking_connection import BlockingChannel
+import pika
 
 def validate_command(body: bytes) -> RobotCommand:
     command = RobotCommand.model_validate_json(body)
@@ -29,7 +31,7 @@ def command_id_from_body(body: bytes) -> str:
     return command_id if isinstance(command_id, str) and command_id else "invalid"
 
 
-def consume_commands(on_message):
+def consume_commands(on_message: Callable[[BlockingChannel, pika.spec.Basic.Deliver, pika.BasicProperties, bytes], None]):
     connection = open_connection()
     try:
         channel = connection.channel()
