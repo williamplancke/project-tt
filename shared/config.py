@@ -1,20 +1,44 @@
-"""Central configuration: environment-dependent values live here."""
-import os
-from dotenv import load_dotenv
+import logging
+import enum
 
-# Load project .env before reading any configuration values.
-load_dotenv(dotenv_path='.env')
+import pydantic_settings as ps
+import pydantic as p
 
-AMQP_URL = os.getenv("AMQP_URL", "amqp://guest:guest@127.0.0.1:5672/%2F")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "").strip()
-ROBOT_ID = os.getenv("ROBOT_ID", "01")
-ROBOT_IP = os.getenv("ROBOT_IP", "192.168.0.29")
-ROBOT_UDP_PORT = int(os.getenv("ROBOT_UDP_PORT", "5005"))
-# Allow the ESP32's 10-second action-group deadline plus transport overhead.
-UDP_TIMEOUT_SECONDS = float(os.getenv("UDP_TIMEOUT_SECONDS", "12"))
-STATUS_TIMEOUT_SECONDS = float(os.getenv("STATUS_TIMEOUT_SECONDS", "15"))
-COMMAND_MAX_AGE_SECONDS = int(os.getenv("COMMAND_MAX_AGE_SECONDS", "10"))
-COMMAND_QUEUE = f"mechdog.{ROBOT_ID}.commands"
-STATUS_QUEUE = f"mechdog.{ROBOT_ID}.status"
-MOCK_MODE = os.getenv("MOCK_MODE", "ok")
-PROPOSAL_LIFETIME_SECONDS = int(os.getenv("PROPOSAL_LIFETIME_SECONDS", "120"))
+# Great default host
+DEFAULT_RABBITMQ_HOST = '%2F'
+
+class MockMode(str, enum.Enum):
+    OK = 'ok'
+    FAILED = 'failed'
+    TIMEOUT = 'timeout'
+
+class Config(ps.BaseSettings):
+    model_config = ps.SettingsConfigDict(env_file='.env')
+    
+    amqp_url: str = f'amqp://guest:guest@127.0.0.1:5672/{DEFAULT_RABBITMQ_HOST}'
+    ollama_model: str = 'qwen3.5:9b'
+    robot_id: str = '01'
+    robot_ip: str = '192.168.0.29'
+    robot_udp_port: int = p.Field(default=5005, ge=0, le=65_535)
+    udp_timeout_s: float = p.Field(default=12, ge=1)
+    status_timeout_s: float = p.Field(default=15, ge=1)
+    command_max_age_s: float = p.Field(default=10, ge=1)
+    mock_mode: MockMode = MockMode.OK
+    proposal_lifetime_s: int = p.Field(default=120, ge=1)
+    
+    @property
+    def command_queue(self) -> str:
+        return f'mechdog.{self.robot_id}.commands'
+
+    @property
+    def status_queue(self) -> str:
+        return f'mechdog.{self.robot_id}.status'
+
+try:
+    # Use default= in Field to avoid an error here or init=False for no value
+    # https://github.com/pydantic/pydantic/issues/3753
+    config = Config()
+except p.ValidationError:
+    logging.critical('Invalid configuration', exc_info=True)
+    
+    raise SystemExit(1)

@@ -1,19 +1,19 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
 import json
 from datetime import datetime, timezone
-from shared.config import COMMAND_MAX_AGE_SECONDS, ROBOT_ID, COMMAND_QUEUE
+from shared.config import config
 from shared.messaging import declare_queues, open_connection, publish_status
 from shared.models import RobotAction, RobotCommand, RobotStatus
 
 
 def validate_command(body: bytes) -> RobotCommand:
     command = RobotCommand.model_validate_json(body)
-    if command.robot_id != ROBOT_ID:
+    if command.robot_id != config.robot_id:
         raise ValueError("Wrong robot ID")
     if command.created_at.tzinfo is None:
         raise ValueError("Timestamp must include a timezone")
     age = (datetime.now(timezone.utc) - command.created_at).total_seconds()
-    if not -2 <= age <= COMMAND_MAX_AGE_SECONDS:
+    if not - 2 <= age <= config.command_max_age_s:
         raise ValueError("Expired or future-dated command")
     RobotAction(action=command.action, duration_s=command.duration_s)
     return command
@@ -35,7 +35,7 @@ def consume_commands(on_message):
         channel = connection.channel()
         declare_queues(channel)
         channel.basic_qos(prefetch_count=1)
-        channel.basic_consume(queue=COMMAND_QUEUE, on_message_callback=on_message, auto_ack=False)
+        channel.basic_consume(queue=config.command_queue, on_message_callback=on_message, auto_ack=False)
         try:
             channel.start_consuming()
         except KeyboardInterrupt:
@@ -50,7 +50,7 @@ def consume_commands(on_message):
 
 
 def finish_command(channel, delivery_tag: int, command_id: str, status: str, detail: str):
-    event = RobotStatus(command_id=command_id, robot_id=ROBOT_ID,
+    event = RobotStatus(command_id=command_id, robot_id=config.robot_id,
                         status=status, detail=detail)
     publish_status(channel, event)
     channel.basic_ack(delivery_tag)

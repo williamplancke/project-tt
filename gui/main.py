@@ -10,19 +10,16 @@ from shared.runner import execute_plan
 
 app = FastAPI(title="MechDog AI Chatbot")
 
-
 def render_page(content: str):
-    with open("web-app/templates/index.html", encoding="utf-8") as template_file:
+    with open("gui/templates/index.html", encoding="utf-8") as template_file:
         template = template_file.read()
     return HTMLResponse(template.replace("{{CONTENT}}", content))
-
 
 def instruction_form():
     return ('<form action="/propose" method="post"><label for="message">Robotopdracht</label>'
             '<textarea id="message" name="message" maxlength="500" rows="3" required '
             'placeholder="Loop 0.5 seconden vooruit"></textarea>'
             '<button type="submit">Maak voorstel</button></form>')
-
 
 def proposal_html(message: str, plan, token: str):
     return ('<h2>Voorstel — nog niet uitgevoerd</h2><p>' + escape(message) + '</p><pre>'
@@ -32,11 +29,9 @@ def proposal_html(message: str, plan, token: str):
             + '<form action="/cancel" method="post"><input type="hidden" name="token" value="'
             + token + '"><button type="submit" class="cancel">Annuleren</button></form>')
 
-
 @app.get("/", response_class=HTMLResponse)
 def home():
     return render_page(instruction_form())
-
 
 @app.post("/propose", response_class=HTMLResponse)
 def propose(message: str = Form(...)):
@@ -53,12 +48,10 @@ def propose(message: str = Form(...)):
     token = save_proposal(plan)
     return render_page(proposal_html(message, plan, token))
 
-
 @app.post("/cancel", response_class=HTMLResponse)
 def cancel(token: str = Form(...)):
     cancel_proposal(token)
     return render_page('<p>Geannuleerd: niets verstuurd.</p>' + instruction_form())
-
 
 @app.post("/execute", response_class=HTMLResponse)
 def execute(token: str = Form(...)):
