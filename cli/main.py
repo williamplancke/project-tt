@@ -1,32 +1,39 @@
-from pydantic import ValidationError
-from shared.planner import plan_from_text, explain_rejection
-from shared.runner import execute_plan
+import pydantic
+
+import shared.planner as planner
+import shared.runner as runner
 
 def main():
     print('MechDog AI CLI — type exit to quit')
-    while True:
-        message = input('\nInstruction: ').strip()
-        if message.lower() in {'exit', 'quit'}:
-            return
-        if not message:
-            continue
-        try:
-            plan = plan_from_text(message)
-        except ValidationError as exc:
-            print('REJECTED:', explain_rejection(exc))
-            continue
-        except Exception as exc:
-            print('Planning unavailable:', exc)
-            continue
-        print('Proposed validated plan:', plan.model_dump_json(indent=2))
-        if input('Execute? Type YES: ').strip() != 'YES':
-            print('Cancelled')
-            continue
-        try:
-            for result in execute_plan(plan):
-                print(result)
-        except Exception as exc:
-            print('Communication error; execution may be unknown:', exc)
+    
+    try:
+        while True:
+            message = input('\nInstruction: ').strip()
+            
+            if message.lower() in ('exit', 'quit'):
+                break
+            
+            if message != '':
+                try:
+                    plan = planner.plan_from_text(message)
+                    
+                    print('Proposed validated plan:', plan.model_dump_json(indent=2))
+                    
+                    if input('Execute? Type YES (case-sensitive): ').strip() == 'YES':
+                        try:
+                            for result in runner.execute_plan(plan):
+                                print(result)
+                        # TODO catch specific cases to avoid trapping KeyboardInterrupt here
+                        except Exception as exc:
+                            print('Communication error; execution may be unknown:', exc)
+                    else:
+                        print('Cancelled')
+                except pydantic.ValidationError as exc:
+                    print('REJECTED:', planner.explain_rejection(exc))
+                except Exception as exc:
+                    print('Planning unavailable:', exc)
+    except KeyboardInterrupt:
+        pass
 
 if __name__ == '__main__':
     main()
