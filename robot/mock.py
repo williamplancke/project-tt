@@ -14,13 +14,13 @@ def on_command(
     body: bytes,
 ):
     command_id = consumer.command_id_from_body(body)
-
-    try:
-        command = consumer.validate_command(body)
-    except ValueError as error:
-        consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
-        return
+    command = consumer.validate_command(body)
     
+    if isinstance(command, str):
+        consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
+        
+        return
+
     print('MockRobot received:', command.action, command.duration_s)
     
     match c.config.mock_mode:

@@ -31,6 +31,9 @@ def test_named_action_group_reaches_firmware(action, execute_command):
     plan = RobotActionPlan.model_validate({'actions': [{'action': action}]})
     command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
     validated = validate_command(command.model_dump_json().encode('utf-8'))
+    
+    assert isinstance(validated, RobotCommand)
+    
     mechdog = Mock()
 
     wire_message = to_udp_message(validated)
@@ -146,6 +149,7 @@ def test_turn_from_planner_output_reaches_firmware(
     plan = shared.planner.plan_from_text(request_text)
     command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
     validated = validate_command(command.model_dump_json().encode('utf-8'))
+    assert isinstance(validated, RobotCommand)
     mechdog = Mock()
 
     wire_message = to_udp_message(validated)

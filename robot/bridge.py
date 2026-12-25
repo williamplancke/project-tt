@@ -43,12 +43,11 @@ def on_command(
     body: bytes,
 ):
     command_id = consumer.command_id_from_body(body)
-
-    try:
-        command = consumer.validate_command(body)
-    except ValueError as error:
+    command = consumer.validate_command(body)
+    
+    if isinstance(command, str):
         consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
-        
+                
         return
 
     try:
@@ -81,22 +80,20 @@ def check_connection() -> int:
     
     return 0
 
-def main() -> int:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='Test UDP without moving the robot')
     
     if parser.parse_args().check:
-        return check_connection()
+        raise SystemExit(check_connection())
 
     print(f'Bridge started: UDP {config.robot_ip}:{config.robot_udp_port}')
     print('Do not start mock_robot.py simultaneously.')
     
     try:
         consumer.consume_commands(on_command)
-    finally:
-        print('Robot bridge stopped.')
-        
-    return 0
+    except KeyboardInterrupt:
+        pass
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    main()
