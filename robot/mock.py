@@ -1,9 +1,18 @@
 import time
 
+import pika.adapters.blocking_connection as pika_bc
+import pika.spec as pika_spec
+import pika
+
 import robot.consumer as consumer
 import shared.config as c
 
-def on_command(channel, method, properties, body):
+def on_command(
+    channel: pika_bc.BlockingChannel, 
+    method: pika_spec.Basic.Deliver, 
+    properties: pika.BasicProperties, 
+    body: bytes,
+):
     command_id = consumer.command_id_from_body(body)
 
     try:

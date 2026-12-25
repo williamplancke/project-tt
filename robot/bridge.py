@@ -40,7 +40,7 @@ def on_command(
     channel: pika_bc.BlockingChannel, 
     method: pika_spec.Basic.Deliver, 
     properties: pika.BasicProperties, 
-    body: bytes
+    body: bytes,
 ):
     command_id = consumer.command_id_from_body(body)
 
