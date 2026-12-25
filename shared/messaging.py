@@ -1,16 +1,10 @@
-"""
-Two queues, default AMQP exchange, and one synchronous command round-trip.
-
-Teaching constraint: run one AI-app instance, with one active command at a time.
-A fixed status queue is not suitable for competing independent consumers.
-"""
 from threading import Lock
 import time
 
 import pika
 
-from shared.models import RobotAction, RobotCommand, RobotStatus
 from shared.config import config
+import shared.models as models
 
 COMMAND_LOCK = Lock()
 
@@ -31,7 +25,7 @@ def declare_queues(channel):
         arguments={'x-message-ttl': 30000, 'x-max-length': 100},
     )
 
-def publish_status(channel, status: RobotStatus):
+def publish_status(channel, status: models.RobotStatus):
     channel.confirm_delivery()
     channel.basic_publish(
         exchange='', 
@@ -41,7 +35,7 @@ def publish_status(channel, status: RobotStatus):
         properties=pika.BasicProperties(content_type='application/json', delivery_mode=2),
     )
 
-def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout_s: float) -> RobotStatus:
+def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout_s: float) -> models.RobotStatus:
     deadline = time.monotonic() + timeout_s
     
     while time.monotonic() < deadline:
@@ -49,7 +43,7 @@ def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout
         
         if method is not None:
             try:
-                status = RobotStatus.model_validate_json(body)
+                status = models.RobotStatus.model_validate_json(body)
             except ValueError:
                 channel.basic_ack(method.delivery_tag)
                 continue
@@ -59,31 +53,42 @@ def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout
             if status.command_id == command_id and status.robot_id == robot_id:
                 return status
         
-            # A late response from an earlier command; never mistake it for this one.
-            print("Ignoring unrelated/late status:", status.command_id)
+            print('Ignoring unrelated/late status:', status.command_id)
+        
         connection.process_data_events(time_limit=0.1)
-    return RobotStatus(command_id=command_id, robot_id=robot_id, status="unknown",
-                       detail="No matching status before timeout; never retry automatically")
+        
+    return models.RobotStatus(
+        command_id=command_id, 
+        robot_id=robot_id, 
+        status='unknown',
+        detail='No matching status before timeout; never retry automatically',
+    )
 
-
-def send_action(action: RobotAction, robot_id: str, timeout_seconds: float = config.status_timeout_s) -> RobotStatus:
-    # The lock also protects the fixed status queue from competing calls in this process.
+def send_action(action: models.RobotAction, robot_id: str, timeout_seconds: float = config.status_timeout_s) -> models.RobotStatus:
     with COMMAND_LOCK:
+        # TODO contextmanager
         connection = open_connection()
+        
         try:
             channel = connection.channel()
             declare_queues(channel)
             channel.confirm_delivery()
+            
             # Timestamp is created immediately before publish, after connection setup.
-            command = RobotCommand(robot_id=robot_id, action=action.action,
-                                   duration_s=action.duration_s)
-            channel.basic_publish(
-                exchange="", routing_key=config.command_queue, mandatory=True,
-                body=command.model_dump_json().encode("utf-8"),
-                properties=pika.BasicProperties(content_type="application/json", delivery_mode=2),
+            command = models.RobotCommand(
+                robot_id=robot_id, action=action.action, duration_s=action.duration_s,
             )
             
-            return wait_for_status(connection, channel, command.command_id,
-                                   robot_id, timeout_seconds)
+            channel.basic_publish(
+                exchange='', 
+                routing_key=config.command_queue, 
+                mandatory=True,
+                body=command.model_dump_json().encode('utf-8'),
+                properties=pika.BasicProperties(content_type='application/json', delivery_mode=2),
+            )
+            
+            return wait_for_status(
+                connection, channel, command.command_id, robot_id, timeout_seconds,
+            )
         finally:
             connection.close()

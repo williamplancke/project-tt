@@ -5,7 +5,7 @@ import pydantic_settings as ps
 import pydantic as p
 
 # Great default host
-DEFAULT_RABBITMQ_HOST = '%2F'
+RABBITMQ_DEFAULT_HOST = '%2F'
 
 class MockMode(str, enum.Enum):
     OK = 'ok'
@@ -15,7 +15,7 @@ class MockMode(str, enum.Enum):
 class Config(ps.BaseSettings):
     model_config = ps.SettingsConfigDict(env_file='.env')
     
-    amqp_url: str = f'amqp://guest:guest@127.0.0.1:5672/{DEFAULT_RABBITMQ_HOST}'
+    amqp_url: str = f'amqp://guest:guest@127.0.0.1:5672/{RABBITMQ_DEFAULT_HOST}'
     ollama_model: str = 'qwen3.5:9b'
     robot_id: str = '01'
     robot_ip: str = '192.168.0.29'
