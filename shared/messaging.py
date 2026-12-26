@@ -60,7 +60,7 @@ def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout
     return models.RobotStatus(
         command_id=command_id, 
         robot_id=robot_id, 
-        status='unknown',
+        status=models.StatusKind.UNKNOWN,
         detail='No matching status before timeout; never retry automatically',
     )
 
@@ -75,9 +75,7 @@ def send_action(action: models.RobotAction, robot_id: str, timeout_seconds: floa
             channel.confirm_delivery()
             
             # Timestamp is created immediately before publish, after connection setup.
-            command = models.RobotCommand(
-                robot_id=robot_id, action=action.action, duration_s=action.duration_s,
-            )
+            command = models.RobotCommand(robot_id=robot_id, action=action)
             
             channel.basic_publish(
                 exchange='', 

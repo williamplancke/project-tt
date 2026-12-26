@@ -71,11 +71,10 @@ def consume_commands(
     
         print('AMQP connection closed.')
 
-def finish_command(channel, delivery_tag: int, command_id: str, status: str, detail: str):
+def finish_command(channel, delivery_tag: int, command_id: str, status: models.StatusKind, detail: str):
     event = models.RobotStatus(
         command_id=command_id, 
         robot_id=config.robot_id,
-        # TODO how can we check if it is one of the literals?
         status=status, 
         detail=detail,
     )

@@ -27,14 +27,14 @@ def get_udp_request(message: str) -> str:
     # TODO why is it acceptable to ignore invalid UTF-8 here?
     return response.decode('utf-8', errors='replace').strip().upper()
 
-def send_udp_command(command: models.RobotCommand) -> tuple[str, str]:
+def send_udp_command(command: models.RobotCommand) -> tuple[models.StatusKind, str]:
     reply = get_udp_request(to_udp_message(command))
     
     if reply.startswith('OK'):
-        return 'acknowledged', 'ESP32 replied OK; movement not sensor-verified'
+        return models.StatusKind.ACKNOWLEDGED, 'ESP32 replied OK; movement not sensor-verified'
     
     # TODO magic number
-    return 'unknow', 'ESP32 error reply; physical outcome not proven: ' + reply[:80]
+    return models.StatusKind.UNKNOWN, 'ESP32 error reply; physical outcome not proven: ' + reply[:80]
 
 def on_command(
     channel: pika_bc.BlockingChannel, 
@@ -46,22 +46,45 @@ def on_command(
     command = consumer.validate_command(body)
     
     if isinstance(command, str):
-        consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
-                
+        consumer.finish_command(
+            channel, 
+            method.delivery_tag,
+            command_id, 
+            models.StatusKind.REJECTED, 
+            command,
+        )
+
         return
 
     try:
         status, detail = send_udp_command(command)
-    except socket.timeout:
-        status, detail = 'unknown', 'UDP timeout: motion may have occurred; do not retry'
-    except OSError as error:
-        status, detail = 'unknown', f'UDP communication error: {str(error)}'
         
-    consumer.finish_command(channel, method.delivery_tag, command_id, status, detail)
+        consumer.finish_command(
+            channel, 
+            method.delivery_tag, 
+            command_id,
+            status,
+            detail,
+        )
+    except socket.timeout:
+        consumer.finish_command(
+            channel, 
+            method.delivery_tag, 
+            command_id, 
+            models.StatusKind.UNKNOWN, 
+            'UDP timeout: motion may have occurred; do not retry',
+        )
+    except OSError as error:
+        consumer.finish_command(
+            channel, 
+            method.delivery_tag, 
+            command_id, 
+            models.StatusKind.UNKNOWN, 
+            f'UDP communication error: {str(error)}',
+        )
 
 def check_connection() -> int:
-    target = f'{config.robot_ip}:{config.robot_udp_port}'
-    print(f'Checking UDP {target} with PING (no movement)')
+    print(f'Checking UDP {config.robot_ip}:{config.robot_udp_port} with PING (no movement)')
     
     try:
         reply = get_udp_request('PING')

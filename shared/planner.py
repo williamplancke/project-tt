@@ -2,7 +2,7 @@ from ollama import Client
 from pydantic import ValidationError
 from shared.config import config
 from shared.models import (
-    ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
+    MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
     MAX_AMOUNT_OF_ACTIONS, ProposedPlan, RobotActionPlan, ACTION_GROUPS
 )
 
@@ -40,7 +40,7 @@ def plan_from_text(message: str) -> RobotActionPlan:
     )
     
     proposed = ProposedPlan.model_validate_json(response.message.content)
-    # Separate extraction from strict executable validation.
+    # Separate extraction from strict executable validation. But why?
     return RobotActionPlan.model_validate(proposed.model_dump())
 
 def explain_rejection(error: ValidationError) -> str:

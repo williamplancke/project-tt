@@ -5,6 +5,7 @@ import pika.spec as pika_spec
 import pika
 
 import robot.consumer as consumer
+import shared.models as models
 import shared.config as c
 
 def on_command(
@@ -17,7 +18,9 @@ def on_command(
     command = consumer.validate_command(body)
     
     if isinstance(command, str):
-        consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
+        consumer.finish_command(
+            channel, method.delivery_tag, command_id, models.StatusKind.REJECTED, command,
+        )
         
         return
 
@@ -34,7 +37,7 @@ def on_command(
                 channel, 
                 method.delivery_tag, 
                 command_id, 
-                'failed', 
+                models.StatusKind.FAILED, 
                 'Simulated actuator failure',
             )
         case c.MockMode.OK:
@@ -44,7 +47,7 @@ def on_command(
                 channel, 
                 method.delivery_tag, 
                 command_id, 
-                'acknowledged', 
+                models.StatusKind.ACKNOWLEDGED, 
                 'Mock action finished (simulation only)',
             )
         case _:
