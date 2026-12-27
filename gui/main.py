@@ -58,20 +58,16 @@ def propose(message: str = fa.Form(...)):
     if not message.strip() or len(message) > 500:
         return render_page(f'<p class="error">Ongeldige opdracht.</p>{instruction_form()}')
     
-    try:
-        plan = planner.plan_from_text(message)
-    except pydantic.ValidationError as error:
+    plan = planner.plan_from_text(message)
+    
+    if isinstance(plan, str):
         return render_page(
             f'''
             <p class="error">
-                Afgewezen: {html.escape(planner.explain_rejection(error))}
+                Afgewezen: {html.escape(plan)}
             </p>
             {instruction_form()}
             '''
-        )
-    except Exception:
-        return render_page(
-            f'<p class="error">LLM niet beschikbaar. Controleer Ollama.</p>{instruction_form()}'
         )
         
     token = ps.save_proposal(plan)
@@ -93,7 +89,7 @@ def execute(token: str = fa.Form(...)):
             f'<p class="error">Voorstel verlopen of al gebruikt.</p>{instruction_form()}'
         )
     
-    if not ps.EXECUTION_LOCK.acquire(blocking=False):
+    if not ps.execution_lock.acquire(blocking=False):
         return render_page(
             f'<p class="error">Robot bezig; voorstel niet uitgevoerd.</p>{instruction_form()}'
         )
@@ -119,4 +115,4 @@ def execute(token: str = fa.Form(...)):
         )
     finally:
         # TODO use a context handler
-        ps.EXECUTION_LOCK.release()
+        ps.execution_lock.release()

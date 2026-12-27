@@ -56,7 +56,6 @@ RobotAction = typing.Annotated[
     pydantic.Field(discriminator='action'),
 ]
 
-# TODO check if this can't cause a collision
 def new_command_id() -> str:
     return str(uuid.uuid4())
 
