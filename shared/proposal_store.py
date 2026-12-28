@@ -1,5 +1,6 @@
 import datetime as dt
 import dataclasses
+import contextlib
 import threading
 import uuid
 
@@ -15,6 +16,16 @@ proposals: dict[uuid.UUID, Proposal] = {}
 
 proposals_lock = threading.Lock()
 execution_lock = threading.Lock()
+
+@contextlib.contextmanager
+def try_execution_lock():
+    acquired = execution_lock.acquire(blocking=False)
+    
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            execution_lock.release()
 
 def save_proposal(plan: models.RobotActionPlan) -> uuid.UUID:
     token = uuid.uuid4()

@@ -1,6 +1,7 @@
 # This is just...
 import html
 import json
+import uuid
 
 import fastapi as fa
 
@@ -71,47 +72,46 @@ def propose(message: str = fa.Form(...)):
         
     token = ps.save_proposal(plan)
     
-    return render_page(proposal_html(message, plan, token))
+    return render_page(proposal_html(message, plan, str(token)))
 
 @app.post('/cancel', response_class=fa.responses.HTMLResponse)
 def cancel(token: str = fa.Form(...)):
-    ps.cancel_proposal(token)
+    ps.cancel_proposal(uuid.UUID(token))
     
     return render_page(f'<p>Geannuleerd: niets verstuurd.</p>{instruction_form()}')
 
 @app.post('/execute', response_class=fa.responses.HTMLResponse)
 def execute(token: str = fa.Form(...)):
-    plan = ps.take_proposal(token)
+    plan = ps.take_proposal(uuid.UUID(token))
     
     if plan is None:
         return render_page(
             f'<p class="error">Voorstel verlopen of al gebruikt.</p>{instruction_form()}'
         )
-    
-    if not ps.execution_lock.acquire(blocking=False):
-        return render_page(
-            f'<p class="error">Robot bezig; voorstel niet uitgevoerd.</p>{instruction_form()}'
-        )
-    
-    try:
-        results = runner.execute_plan(plan)
-        output = html.escape(json.dumps(results, indent=2, ensure_ascii=False))
         
-        return render_page(
-            f'''
-            <h2>Robotstatus</h2>
-            <pre>{output}</pre>
-            <p>Een ACK is geen fysieke sensorverificatie.</p>
-            {instruction_form()}
-            '''
-        )
-    except Exception:
-        return render_page(
-            f'''
-            <p class="error">Communicatie onzeker: controleer robot; niet opnieuw proberen.</p>
-            {instruction_form()}
-            '''
-        )
-    finally:
-        # TODO use a context handler
-        ps.execution_lock.release()
+    with ps.try_execution_lock() as acquired:
+        if not acquired:
+            return render_page(
+                f'<p class="error">Robot bezig; voorstel niet uitgevoerd.</p>{instruction_form()}'
+            )
+    
+        try:
+            results = runner.execute_plan(plan)
+            output = html.escape(json.dumps(results, indent=2, ensure_ascii=False))
+            
+            return render_page(
+                f'''
+                <h2>Robotstatus</h2>
+                <pre>{output}</pre>
+                <p>Een ACK is geen fysieke sensorverificatie.</p>
+                {instruction_form()}
+                '''
+            )
+        # TODO this will catch things like assertions
+        except Exception:
+            return render_page(
+                f'''
+                <p class="error">Communicatie onzeker: controleer robot; niet opnieuw proberen.</p>
+                {instruction_form()}
+                '''
+            )
