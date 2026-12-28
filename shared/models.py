@@ -1,24 +1,25 @@
 """Data contracts: permissive LLM proposal versus strict executable actions."""
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Literal, get_args
 from uuid import uuid4
 from pydantic import BaseModel, Field, model_validator
 
-ACTION_GROUPS = (
-    "left_foot_kick", "right_foot_kick", "stand_four_legs", "sit_dowm", "go_prone",
-    "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing",
-    "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
-)
-TIMED_MOVEMENTS = ("forward", "backward", "turn_left", "turn_right")
-ALLOWED_ACTIONS = (*TIMED_MOVEMENTS, "stop", *ACTION_GROUPS)
+ActionGroup = Literal[
+    'left_foot_kick', 'right_foot_kick', 'stand_four_legs', 'sit_dowm', 'go_prone',
+    'stand_two_legs', 'handshake', 'scrape_a_bow', 'nodding_motion', 'boxing',
+    'stretch_oneself', 'pee', 'press_up', 'rotation_pitch', 'rotation_roll',
+]
+TimedMovement = Literal['forward', 'backward', 'turn_left', 'turn_right']
+ActionName = Literal[TimedMovement, 'stop', ActionGroup]
+
+ACTION_GROUPS = get_args(ActionGroup)
+TIMED_MOVEMENTS = get_args(TimedMovement)
+ALLOWED_ACTIONS = get_args(ActionName)
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
 MAX_MOVEMENT_DURATION_S = 2.0
 MAX_AMOUNT_OF_ACTIONS = 8
 ALLOWED_TOTAL_DURATION = 10
-
-ActionName = Literal[*ALLOWED_ACTIONS]  # type: ignore
-
 
 def new_command_id() -> str:
     return str(uuid4())
@@ -38,7 +39,7 @@ class ProposedPlan(BaseModel):
 
 
 class RobotAction(BaseModel):
-    action: ActionName # type: ignore
+    action: ActionName
     duration_s: float | None = Field(
         default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
     )
@@ -68,11 +69,15 @@ class RobotActionPlan(BaseModel):
 class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
-    action: ActionName # type: ignore
+    action: Literal[ActionName, 'observe']
     duration_s: float | None = Field(
         default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
     )
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class Observations(BaseModel):
+    distance_mm: int | None = None
 
 
 class RobotStatus(BaseModel):
@@ -80,4 +85,5 @@ class RobotStatus(BaseModel):
     robot_id: str
     status: Literal["acknowledged", "unknown", "failed", "rejected"]
     detail: str = ""
+    observations: Observations | None = None
     created_at: datetime = Field(default_factory=utc_now)

@@ -6,10 +6,11 @@ A fixed status queue is not suitable for competing independent consumers.
 """
 from threading import Lock
 import time
+import typing
 
 import pika
 
-from shared.models import RobotAction, RobotCommand, RobotStatus
+from shared.models import ActionName, RobotAction, RobotCommand, RobotStatus
 from shared.config import config
 
 COMMAND_LOCK = Lock()
@@ -67,6 +68,14 @@ def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout
 
 
 def send_action(action: RobotAction, robot_id: str, timeout_seconds: float = config.status_timeout_s) -> RobotStatus:
+    return send_command(action.action, robot_id, action.duration_s, timeout_seconds)
+
+
+def request_observations(robot_id: str, timeout_seconds: float = config.status_timeout_s) -> RobotStatus:
+    return send_command('observe', robot_id, None, timeout_seconds)
+
+
+def send_command(action: typing.Literal[ActionName, 'observe'], robot_id: str, duration_s: float | None, timeout_seconds: float) -> RobotStatus:
     # The lock also protects the fixed status queue from competing calls in this process.
     with COMMAND_LOCK:
         connection = open_connection()
@@ -75,8 +84,7 @@ def send_action(action: RobotAction, robot_id: str, timeout_seconds: float = con
             declare_queues(channel)
             channel.confirm_delivery()
             # Timestamp is created immediately before publish, after connection setup.
-            command = RobotCommand(robot_id=robot_id, action=action.action,
-                                   duration_s=action.duration_s)
+            command = RobotCommand(robot_id=robot_id, action=action, duration_s=duration_s)
             channel.basic_publish(
                 exchange="", routing_key=config.command_queue, mandatory=True,
                 body=command.model_dump_json().encode("utf-8"),

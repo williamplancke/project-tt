@@ -1,13 +1,16 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
 import json
 from datetime import datetime, timezone
+
+import pika.adapters.blocking_connection as pika_bc
+
+import shared.models as models
 from shared.config import config
 from shared.messaging import declare_queues, open_connection, publish_status
-from shared.models import RobotAction, RobotCommand, RobotStatus
 
 
-def validate_command(body: bytes) -> RobotCommand:
-    command = RobotCommand.model_validate_json(body)
+def validate_command(body: bytes, *, allow_observe: bool = False) -> models.RobotCommand:
+    command = models.RobotCommand.model_validate_json(body)
     if command.robot_id != config.robot_id:
         raise ValueError("Wrong robot ID")
     if command.created_at.tzinfo is None:
@@ -15,7 +18,16 @@ def validate_command(body: bytes) -> RobotCommand:
     age = (datetime.now(timezone.utc) - command.created_at).total_seconds()
     if not - 2 <= age <= config.command_max_age_s:
         raise ValueError("Expired or future-dated command")
-    RobotAction(action=command.action, duration_s=command.duration_s)
+    if command.action == 'observe':
+        if not allow_observe:
+            raise ValueError('Observation is not supported by this consumer')
+        if command.duration_s is not None:
+            raise ValueError('Observation cannot have a duration')
+
+        return command
+
+    models.RobotAction(action=command.action, duration_s=command.duration_s)
+
     return command
 
 
@@ -49,8 +61,8 @@ def consume_commands(on_message):
         print("AMQP connection closed.")
 
 
-def finish_command(channel, delivery_tag: int, command_id: str, status: str, detail: str):
-    event = RobotStatus(command_id=command_id, robot_id=config.robot_id,
-                        status=status, detail=detail)
+def finish_command(channel: pika_bc.BlockingChannel, delivery_tag: int, command_id: str, status: str, detail: str, observations: models.Observations | None = None) -> None:
+    event = models.RobotStatus(command_id=command_id, robot_id=config.robot_id,
+                               status=status, detail=detail, observations=observations)
     publish_status(channel, event)
     channel.basic_ack(delivery_tag)

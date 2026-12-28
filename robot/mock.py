@@ -1,31 +1,54 @@
 """Run instead of robot_bridge.py, never simultaneously."""
 import time
-from shared.config import config
-from robot.consumer import consume_commands, validate_command, command_id_from_body, finish_command
 
-def on_command(channel, method, properties, body):
-    command_id = command_id_from_body(body)
+import pika
+import pika.adapters.blocking_connection as pika_bc
+import pika.spec as pika_spec
+
+import robot.consumer as consumer
+import robot.simulations as simulations
+import shared.config as settings
+import shared.models as models
+
+sensor = simulations.SimulatedUltrasonicSensor()
+
+
+def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver, properties: pika.BasicProperties, body: bytes) -> None:
+    command_id = consumer.command_id_from_body(body)
     try:
-        command = validate_command(body)
-        print("MockRobot received:", command.action, command.duration_s)
-        if config.mock_mode == "timeout":
-            channel.basic_ack(method.delivery_tag)
-            print("Simulated missing status (no movement)")
-            return
-        if config.mock_mode == "failed":
-            status, detail = "failed", "Simulated actuator failure"
-        else:
-            time.sleep(command.duration_s or 0)
-            status, detail = "acknowledged", "Mock action finished (simulation only)"
+        command = consumer.validate_command(body, allow_observe=True)
     except ValueError as error:
-        status, detail = "rejected", str(error)
-    finish_command(channel, method.delivery_tag, command_id, status, detail)
+        consumer.finish_command(channel, method.delivery_tag, command_id, 'rejected', str(error))
+        return
+
+    print(f'MockRobot received: {command.action} {command.duration_s}')
+    match settings.config.mock_mode:
+        case settings.MockMode.TIMEOUT:
+            channel.basic_ack(method.delivery_tag)
+            print('Simulated missing status (no movement)')
+            return
+        case settings.MockMode.FAILED:
+            detail = 'Simulated sensor failure' if command.action == 'observe' else 'Simulated actuator failure'
+            consumer.finish_command(channel, method.delivery_tag, command_id, 'failed', detail)
+            return
+        case settings.MockMode.OK:
+            pass
+        case _:
+            assert False
+
+    if command.action == 'observe':
+        observations = models.Observations(distance_mm=sensor.read_distance_mm())
+        consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Observation completed', observations)
+        return
+
+    time.sleep(command.duration_s or 0)
+    consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Mock action finished (simulation only)')
 
 
-def main():
+def main() -> None:
     print("MockRobot started. Do not start robot_bridge.py simultaneously.")
     try:
-        consume_commands(on_command)
+        consumer.consume_commands(on_command)
     finally:
         print("MockRobot stopped.")
 
