@@ -3,7 +3,6 @@ import html
 import json
 
 import fastapi as fa
-import pydantic
 
 import shared.proposal_store as ps
 import shared.planner as planner

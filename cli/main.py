@@ -2,35 +2,25 @@ import shared.planner as planner
 import shared.runner as runner
 
 def main():
-    print('MechDog AI CLI — type exit to quit')
+    print('MechDog Agent (type exit to quit)')
     
     try:
         while True:
-            message = input('\nInstruction: ').strip()
-            
-            if message.lower() in ('exit', 'quit'):
-                break
-            
-            if message != '':
-                try:
-                    plan = planner.plan_from_text(message)
+            if (message := input('\nInstruction: ').strip()) != '':
+                plan_or_error = planner.plan_from_text(message)
+                
+                if isinstance(plan_or_error, str):
+                    error = plan_or_error
+                    print('REJECTED:', error)
+                else:
+                    plan = plan_or_error
+                    print('Proposed validated plan:', plan.model_dump_json(indent=2))
                     
-                    if isinstance(plan, str):
-                        print('REJECTED:', plan)
+                    if input('Execute? Type YES (case-sensitive): ').strip() == 'YES':
+                        for result in runner.execute_plan(plan):
+                            print(result)
                     else:
-                        print('Proposed validated plan:', plan.model_dump_json(indent=2))
-                        
-                        if input('Execute? Type YES (case-sensitive): ').strip() == 'YES':
-                            try:
-                                for result in runner.execute_plan(plan):
-                                    print(result)
-                            # TODO catch specific cases to avoid trapping KeyboardInterrupt here
-                            except Exception as exc:
-                                print('Communication error; execution may be unknown:', exc)
-                        else:
-                            print('Cancelled')
-                except Exception as exc:
-                    print('Planning unavailable:', exc)
+                        print('Cancelled')
     except KeyboardInterrupt:
         pass
 

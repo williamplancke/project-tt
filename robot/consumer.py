@@ -36,7 +36,13 @@ def consume_commands(
             if channel.is_open:
                 channel.stop_consuming()
 
-def finish_command(channel, delivery_tag: int, command_id: str, status: models.StatusKind, detail: str):
+def finish_command(
+    channel: BlockingChannel, 
+    delivery_tag: int, 
+    command_id: str, 
+    status: models.StatusKind, 
+    detail: str,
+):
     event = models.RobotStatus(
         command_id=command_id, 
         robot_id=config.robot_id,
