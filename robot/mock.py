@@ -14,39 +14,37 @@ def on_command(
     properties: pika.BasicProperties, 
     body: bytes,
 ):
-    command_id = consumer.command_id_from_body(body)
     command = consumer.validate_command(body)
     
     if isinstance(command, str):
         consumer.finish_command(
-            channel, method.delivery_tag, command_id, models.StatusKind.REJECTED, command,
+            channel, method.delivery_tag, 'invalid', models.StatusKind.REJECTED, command,
         )
         
         return
 
-    print('MockRobot received:', command.action, command.duration_s)
+    print('MockRobot received:', command)
     
     match c.config.mock_mode:
         case c.MockMode.TIMEOUT:
             channel.basic_ack(method.delivery_tag)
             print('Simulated missing status (no movement)')
-            
-            return
         case c.MockMode.FAILED:
             consumer.finish_command(
                 channel, 
                 method.delivery_tag, 
-                command_id, 
+                command.command_id, 
                 models.StatusKind.FAILED, 
                 'Simulated actuator failure',
             )
         case c.MockMode.OK:
-            time.sleep(command.duration_s or 0)
+            if isinstance(command.action, models.TimedRobotAction):
+                time.sleep(command.action.duration_s)
             
             consumer.finish_command(
                 channel, 
                 method.delivery_tag, 
-                command_id, 
+                command.command_id, 
                 models.StatusKind.ACKNOWLEDGED, 
                 'Mock action finished (simulation only)',
             )

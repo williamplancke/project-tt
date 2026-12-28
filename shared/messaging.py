@@ -1,4 +1,5 @@
-from threading import Lock
+import threading
+import contextlib
 import time
 
 import pika
@@ -6,11 +7,18 @@ import pika
 from shared.config import config
 import shared.models as models
 
-COMMAND_LOCK = Lock()
+COMMAND_LOCK = threading.Lock()
 
-# TODO use a context manager and handle errors
+@contextlib.contextmanager
 def open_connection():
-    return pika.BlockingConnection(pika.URLParameters(config.amqp_url))
+    connection = pika.BlockingConnection(
+        pika.URLParameters(config.amqp_url)
+    )
+    try:
+        yield connection
+    finally:
+        if connection.is_open:
+            connection.close()
 
 def declare_queues(channel):
     channel.queue_declare(
@@ -66,15 +74,11 @@ def wait_for_status(connection, channel, command_id: str, robot_id: str, timeout
 
 def send_action(action: models.RobotAction, robot_id: str, timeout_seconds: float = config.status_timeout_s) -> models.RobotStatus:
     with COMMAND_LOCK:
-        # TODO contextmanager
-        connection = open_connection()
-        
-        try:
+        with open_connection() as connection:
             channel = connection.channel()
             declare_queues(channel)
             channel.confirm_delivery()
             
-            # Timestamp is created immediately before publish, after connection setup.
             command = models.RobotCommand(robot_id=robot_id, action=action)
             
             channel.basic_publish(
@@ -88,5 +92,3 @@ def send_action(action: models.RobotAction, robot_id: str, timeout_seconds: floa
             return wait_for_status(
                 connection, channel, command.command_id, robot_id, timeout_seconds,
             )
-        finally:
-            connection.close()

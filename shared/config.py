@@ -23,6 +23,7 @@ class Config(ps.BaseSettings):
     udp_timeout_s: float = p.Field(default=12, ge=1)
     status_timeout_s: float = p.Field(default=15, ge=1)
     command_max_age_s: float = p.Field(default=10, ge=1)
+    max_clock_skew_s: float = p.Field(default=2, ge=0)
     mock_mode: MockMode = MockMode.OK
     proposal_lifetime_s: int = p.Field(default=120, ge=1)
     

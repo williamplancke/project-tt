@@ -42,14 +42,13 @@ def on_command(
     properties: pika.BasicProperties, 
     body: bytes,
 ):
-    command_id = consumer.command_id_from_body(body)
     command = consumer.validate_command(body)
     
     if isinstance(command, str):
         consumer.finish_command(
             channel, 
             method.delivery_tag,
-            command_id, 
+            'invalid', 
             models.StatusKind.REJECTED, 
             command,
         )
@@ -62,7 +61,7 @@ def on_command(
         consumer.finish_command(
             channel, 
             method.delivery_tag, 
-            command_id,
+            command.command_id,
             status,
             detail,
         )
@@ -70,7 +69,7 @@ def on_command(
         consumer.finish_command(
             channel, 
             method.delivery_tag, 
-            command_id, 
+            command.command_id, 
             models.StatusKind.UNKNOWN, 
             'UDP timeout: motion may have occurred; do not retry',
         )
@@ -78,7 +77,7 @@ def on_command(
         consumer.finish_command(
             channel, 
             method.delivery_tag, 
-            command_id, 
+            command.command_id, 
             models.StatusKind.UNKNOWN, 
             f'UDP communication error: {str(error)}',
         )

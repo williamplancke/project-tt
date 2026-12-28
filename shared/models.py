@@ -5,6 +5,8 @@ import enum
 
 import pydantic
 
+from shared.config import config
+
 # TODO can't both retrieve from a single source of truth?
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
@@ -16,14 +18,14 @@ class Action(str, enum.Enum):
     LEFT_FOOT_KICK = 'left_foot_kick'
     RIGHT_FOOT_KICK = 'right_foot_kick'
     STAND_FOUR_LEGS = 'stand_four_legs'
-    SIT_DOWN = 'sit_dowm' # TODO typo
+    SIT_DOWN = 'sit_dowm'
     GO_PRONE = 'go_prone'
     STAND_TWO_LEGS = 'stand_two_legs'
     HANDSHAKE = 'handshake'
     SCRAPE_A_BOW = 'scrape_a_bow'
     NODDING_MOTION = 'nodding_motion'
     BOXING = 'boxing'
-    STRETCH_ONESELF = 'stretch_oneself' # TODO isn't it obious that the dog will stretch?
+    STRETCH_ONESELF = 'stretch_oneself'
     PEE = 'pee' # https://www.youtube.com/watch?v=tqsy9Wtr1qE :)
     PRESS_UP = 'press_up'
     ROTATION_PITCH = 'rotation_pitch'
@@ -62,15 +64,13 @@ def new_command_id() -> str:
 def utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
-# TODO why don't we count time for other types of actions?
 class RobotActionPlan(pydantic.BaseModel):
     actions: list[RobotAction] = pydantic.Field(min_length=1, max_length=MAX_AMOUNT_OF_ACTIONS)
 
     @pydantic.model_validator(mode='after')
     def validate_total_duration(self):
         total_seconds = sum(
-            action.duration_s
-            for action in self.actions
+            action.duration_s for action in self.actions
             if isinstance(action, TimedRobotAction)
         )
         
@@ -81,9 +81,28 @@ class RobotActionPlan(pydantic.BaseModel):
 
 class RobotCommand(pydantic.BaseModel):
     command_id: str = pydantic.Field(default_factory=new_command_id)
+    created_at: dt.datetime = pydantic.Field(default_factory=utc_now)
     robot_id: str
     action: RobotAction
-    created_at: dt.datetime = pydantic.Field(default_factory=utc_now)
+    
+    @pydantic.model_validator(mode='after')
+    def validate_command(self):
+        if self.robot_id != config.robot_id:
+            raise ValueError('Wrong robot ID')
+
+        if self.created_at.tzinfo is None:
+            raise ValueError('Timestamp must include a timezone')
+
+        now = dt.datetime.now(dt.timezone.utc)
+        age = (now - self.created_at).total_seconds()
+
+        if age > config.command_max_age_s:
+            raise ValueError('Expired command')
+
+        if self.created_at > now + dt.timedelta(seconds=config.max_clock_skew_s):
+            raise ValueError('Future-dated command')
+
+        return self
 
 # TODO do we need to inherit str
 class StatusKind(str, enum.Enum):

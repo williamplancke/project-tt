@@ -1,45 +1,18 @@
-import datetime as dt
 import typing
-import json
 
 from pika.adapters.blocking_connection import BlockingChannel
+import pydantic
 import pika
 
 import shared.messaging as messaging
 from shared.config import config
 import shared.models as models
 
-# TODO we should return a ValidatedRobotCommand or check this in the constructor
 def validate_command(body: bytes) -> models.RobotCommand | str:
-    command = models.RobotCommand.model_validate_json(body)
-    
-    if command.robot_id != config.robot_id:
-        return 'Wrong robot ID'
-    
-    if command.created_at.tzinfo is None:
-        return 'Timestamp must include a timezone'
-    
-    age = (dt.datetime.now(dt.timezone.utc) - command.created_at).total_seconds()
-    
-    # TODO magic number -2
-    if not -2 <= age <= config.command_max_age_s:
-        return 'Expired or future-dated command'
-    
-    models.RobotAction(action=command.action, duration_s=command.duration_s)
-    
-    return command
-
-# TODO why doesnt this come from Pydantic validation?
-def command_id_from_body(body: bytes) -> str:
     try:
-        payload = json.loads(body)
-    except ValueError:
-        return 'invalid'
-    
-    command_id = payload.get('command_id') if isinstance(payload, dict) else None
-    
-    return command_id if isinstance(command_id, str) and command_id else 'invalid'
-
+        return models.RobotCommand.model_validate_json(body)
+    except pydantic.ValidationError as error:
+        return ', '.join(error['msg'] for error in error.errors())
 
 def consume_commands(
     on_message: typing.Callable[
@@ -47,10 +20,7 @@ def consume_commands(
         None,
     ]
 ):
-    # TODO use a contextmanager
-    connection = messaging.open_connection()
-    
-    try:
+    with messaging.open_connection() as connection:
         channel = connection.channel()
         messaging.declare_queues(channel)
         channel.basic_qos(prefetch_count=1)
@@ -65,11 +35,6 @@ def consume_commands(
         finally:    
             if channel.is_open:
                 channel.stop_consuming()
-    finally:
-        if connection.is_open:
-            connection.close()
-    
-        print('AMQP connection closed.')
 
 def finish_command(channel, delivery_tag: int, command_id: str, status: models.StatusKind, detail: str):
     event = models.RobotStatus(
