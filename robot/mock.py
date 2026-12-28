@@ -42,6 +42,9 @@ def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver
         return
 
     time.sleep(command.duration_s or 0)
+    if command.duration_s is not None:
+        sensor.apply_movement(command.action, command.duration_s)
+
     consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Mock action finished (simulation only)')
 
 
