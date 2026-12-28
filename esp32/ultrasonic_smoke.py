@@ -15,16 +15,16 @@ SAMPLE_INTERVAL_MS = 250
 
 
 def main() -> None:
-    # Hiwonder's MechDog ultrasonic ranging example uses I2C bus 1 and mm.
+    # Hiwonder's MechDog ranging example uses I2C bus 1; the driver returns cm.
     bus = Hiwonder_IIC.IIC(1)
     sonar = Hiwonder_IIC.I2CSonar(bus)
 
     for sample in range(1, SAMPLE_COUNT + 1):
-        distance_mm = sonar.getDistance()
-        if distance_mm is None or distance_mm <= 0:
-            print(f'{sample}: No valid distance reading')
+        distance_cm = sonar.getDistance()
+        if type(distance_cm) not in (int, float) or not 0.1 <= distance_cm <= 400:
+            print(f'{sample}: No valid distance reading (raw: {distance_cm} cm)')
         else:
-            print(f'{sample}: {distance_mm} mm')
+            print(f'{sample}: {int(distance_cm * 10)} mm')
         time.sleep_ms(SAMPLE_INTERVAL_MS)
 
 

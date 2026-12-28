@@ -92,13 +92,18 @@ def check_connection():
 
 def check_distance() -> int:
     try:
-        distance = read_distance_mm()
+        reply = udp_request('DISTANCE')
+    except TimeoutError:
+        print('No Wi-Fi reply to DISTANCE. Run python -m robot.bridge --check to test connectivity.')
+
+        return 1
     except OSError as error:
         print(f'UDP error: {error}')
 
         return 1
+    distance = parse_distance_reply(reply, 'OK:DISTANCE:')
     if distance is None:
-        print('No valid ultrasonic reading. Check the sensor and the deployed firmware.')
+        print(f'ESP32 replied over Wi-Fi but returned no distance: {reply[:80]}')
 
         return 1
     print(f'Ultrasonic distance: {distance} mm')

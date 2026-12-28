@@ -14,7 +14,7 @@ def test_ultrasonic_smoke_script(
     vendor = types.ModuleType('Hiwonder_IIC')
     bus = object()
     sonar = unittest.mock.Mock()
-    sonar.getDistance.side_effect = [200, 400, None, 0] + [400] * 16
+    sonar.getDistance.side_effect = [20, 40, 6553.5, 0] + [40] * 16
     vendor.IIC = unittest.mock.Mock(return_value=bus)
     vendor.I2CSonar = unittest.mock.Mock(return_value=sonar)
     sleep_ms = unittest.mock.Mock()
@@ -32,7 +32,7 @@ def test_ultrasonic_smoke_script(
     assert lines[:4] == [
         '1: 200 mm',
         '2: 400 mm',
-        '3: No valid distance reading',
-        '4: No valid distance reading',
+        '3: No valid distance reading (raw: 6553.5 cm)',
+        '4: No valid distance reading (raw: 0 cm)',
     ]
     assert len(lines) == 20

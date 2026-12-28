@@ -15,6 +15,7 @@ ACTION_GROUP_TIMEOUT_MS = 10000
 MIN_STOP_DISTANCE_MM = 100
 MAX_STOP_DISTANCE_MM = 2000
 MAX_USABLE_DISTANCE_MM = 4000
+SONAR_NO_DISTANCE_CM = 6553.5
 DISTANCE_SAMPLE_INTERVAL_MS = 50
 
 MOVEMENTS = {
@@ -69,21 +70,38 @@ def open_sonar() -> object:
         return None
 
 
-def read_distance_mm(sonar: object) -> 'int | None':
+def sample_distance(sonar: object) -> 'tuple[int | None, str | None]':
     if sonar is None:
-        return None
+        return None, 'SENSOR_NOT_INITIALIZED'
 
     try:
-        distance = sonar.getDistance()
-    except OSError:
-        return None
+        distance_cm = sonar.getDistance()
+    except OSError as error:
+        print('Ultrasonic I2C read failed:', error)
 
-    # Do not treat out-of-range values as evidence of a clear path.
-    return distance if type(distance) is int and 0 < distance <= MAX_USABLE_DISTANCE_MM else None
+        return None, 'I2C_READ_FAILED'
+
+    if distance_cm is None:
+        return None, 'NO_READING'
+    if type(distance_cm) not in (int, float):
+        print('Unexpected ultrasonic reading type:', type(distance_cm))
+
+        return None, 'INVALID_READING_TYPE'
+    if distance_cm == SONAR_NO_DISTANCE_CM:
+        return None, f'NO_VALID_ECHO:{distance_cm}'
+
+    # Hiwonder's Python I2CSonar reports cm; the UDP protocol uses mm.
+    distance_mm = distance_cm * 10
+    if not 1 <= distance_mm <= MAX_USABLE_DISTANCE_MM:
+        print('Ultrasonic reading outside usable range (cm):', distance_cm)
+
+        return None, f'OUT_OF_RANGE:{distance_cm}'
+
+    return int(distance_mm), None
 
 
 def guarded_forward(mechdog: object, sonar: object, duration_s: float, stop_distance_mm: int) -> str:
-    distance = read_distance_mm(sonar)
+    distance, _ = sample_distance(sonar)
     if distance is None:
         return 'ERROR:DISTANCE_UNAVAILABLE'
     if distance <= stop_distance_mm:
@@ -99,7 +117,7 @@ def guarded_forward(mechdog: object, sonar: object, duration_s: float, stop_dist
             remaining_ms = duration_ms - time.ticks_diff(time.ticks_ms(), started_at)
             if remaining_ms <= 0:
                 return 'ERROR:DISTANCE_NOT_REACHED'
-            distance = read_distance_mm(sonar)
+            distance, _ = sample_distance(sonar)
             if distance is None:
                 return 'ERROR:DISTANCE_UNAVAILABLE'
             if distance <= stop_distance_mm:
@@ -117,10 +135,10 @@ def execute_command(command: str, mechdog: object, sonar: object = None) -> tupl
     if command == 'PING':
         return 'OK:PING', True
     if command == 'DISTANCE':
-        distance = read_distance_mm(sonar)
+        distance, error = sample_distance(sonar)
 
         if distance is None:
-            return 'ERROR:DISTANCE_UNAVAILABLE', True
+            return f'ERROR:DISTANCE_UNAVAILABLE:{error}', True
 
         return f'OK:DISTANCE:{distance}', True
 

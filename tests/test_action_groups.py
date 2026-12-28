@@ -175,6 +175,18 @@ def test_guarded_forward_command_round_trip(monkeypatch: pytest.MonkeyPatch) -> 
     request.assert_called_with('DISTANCE')
 
 
+def test_distance_cli_displays_remote_sensor_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    request = Mock(return_value='ERROR:DISTANCE_UNAVAILABLE:I2C_READ_FAILED')
+    monkeypatch.setattr(robot.bridge, 'udp_request', request)
+
+    assert robot.bridge.check_distance() == 1
+    assert 'replied over Wi-Fi' in capsys.readouterr().out
+    request.assert_called_once_with('DISTANCE')
+
+
 def test_runner_does_not_continue_if_distance_threshold_was_not_reached(monkeypatch: pytest.MonkeyPatch) -> None:
     plan = RobotActionPlan.model_validate({
         'actions': [
