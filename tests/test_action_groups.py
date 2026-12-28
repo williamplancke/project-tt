@@ -7,11 +7,13 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
+import robot.bridge
 import shared.planner
+import shared.runner
 from shared.config import config
 from shared.models import (
     ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
-    RobotActionPlan, RobotCommand,
+    RobotActionPlan, RobotCommand, RobotStatus,
 )
 from robot.bridge import to_udp_message
 from robot.consumer import validate_command
@@ -153,6 +155,48 @@ def test_turn_from_planner_output_reaches_firmware(
     assert execute_command(wire_message, mechdog) == (f'OK:{action.upper()}', True)
     assert [entry.args for entry in mechdog.move.call_args_list] == [(50, turn_angle), (0, 0)]
     clock.sleep.assert_called_once_with(0.5)
+
+
+def test_guarded_forward_command_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
+    plan = RobotActionPlan.model_validate({
+        'actions': [{'action': 'forward', 'duration_s': 1.0, 'stop_distance_mm': 200}],
+    })
+    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
+    validated = validate_command(command.model_dump_json().encode('utf-8'))
+    request = Mock(side_effect=['OK:DISTANCE_STOP:190', 'ERROR:DISTANCE_NOT_REACHED', 'OK:DISTANCE:420'])
+    monkeypatch.setattr(robot.bridge, 'udp_request', request)
+
+    assert robot.bridge.send_udp_command(validated) == (
+        'acknowledged', 'Ultrasonic stop condition reached at 190 mm',
+    )
+    request.assert_called_once_with('FORWARD:1.0:200')
+    assert robot.bridge.send_udp_command(validated)[0] == 'failed'
+    assert robot.bridge.read_distance_mm() == 420
+    request.assert_called_with('DISTANCE')
+
+
+def test_runner_does_not_continue_if_distance_threshold_was_not_reached(monkeypatch: pytest.MonkeyPatch) -> None:
+    plan = RobotActionPlan.model_validate({
+        'actions': [
+            {'action': 'forward', 'duration_s': 1.0, 'stop_distance_mm': 200},
+            {'action': 'sit_dowm'},
+        ],
+    })
+    status = RobotStatus(command_id='test', robot_id=config.robot_id, status='failed')
+    send_action = Mock(return_value=status)
+    monkeypatch.setattr(shared.runner, 'send_action', send_action)
+
+    assert shared.runner.execute_plan(plan) == [status.model_dump(mode='json')]
+    send_action.assert_called_once_with(plan.actions[0], robot_id=config.robot_id)
+
+
+@pytest.mark.parametrize(
+    ('action', 'duration_s', 'distance'),
+    [('backward', 0.5, 200), ('forward', 1.1, 200), ('forward', 0.5, 99)],
+)
+def test_invalid_distance_guard_is_rejected(action: str, duration_s: float, distance: int) -> None:
+    with pytest.raises(ValidationError):
+        RobotCommand(robot_id=config.robot_id, action=action, duration_s=duration_s, stop_distance_mm=distance)
 
 
 def test_firmware_rejects_duration_just_above_host_limit(execute_command):

@@ -12,8 +12,10 @@ def on_command(channel, method, properties, body):
             channel.basic_ack(method.delivery_tag)
             print("Simulated missing status (no movement)")
             return
-        if config.mock_mode == "failed":
-            status, detail = "failed", "Simulated actuator failure"
+        if config.mock_mode == 'failed':
+            status, detail = 'failed', 'Simulated actuator failure'
+        elif command.stop_distance_mm is not None:
+            status, detail = 'failed', 'Mock robot has no ultrasonic sensor for guarded movement'
         else:
             time.sleep(command.duration_s or 0)
             status, detail = "acknowledged", "Mock action finished (simulation only)"

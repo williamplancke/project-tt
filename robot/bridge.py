@@ -1,14 +1,19 @@
 """Translate AMQP commands into UDP for the ESP32 MechDog."""
 import argparse
 import socket
+
+import shared.models as models
 from shared.config import config
-from shared.models import ACTION_GROUPS
 from robot.consumer import consume_commands, validate_command, command_id_from_body, finish_command
 
-def to_udp_message(command):
-    if command.action == "stop" or command.action in ACTION_GROUPS:
+def to_udp_message(command: models.RobotCommand) -> str:
+    if command.action == 'stop' or command.action in models.ACTION_GROUPS:
         return command.action.upper()
-    return f"{command.action.upper()}:{command.duration_s}"
+    message = f'{command.action.upper()}:{command.duration_s}'
+    if command.stop_distance_mm is not None:
+        return f'{message}:{command.stop_distance_mm}'
+
+    return message
 
 def udp_request(message):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
@@ -19,8 +24,33 @@ def udp_request(message):
     return response.decode("utf-8", errors="replace").strip().upper()
 
 
-def send_udp_command(command):
+def parse_distance_reply(reply: str, prefix: str) -> int | None:
+    if not reply.startswith(prefix):
+        return None
+    try:
+        distance = int(reply[len(prefix):])
+    except ValueError:
+        return None
+
+    return distance if distance > 0 else None
+
+
+def read_distance_mm() -> int | None:
+    return parse_distance_reply(udp_request('DISTANCE'), 'OK:DISTANCE:')
+
+
+def send_udp_command(command: models.RobotCommand) -> tuple[str, str]:
     reply = udp_request(to_udp_message(command))
+    if command.stop_distance_mm is not None:
+        distance = parse_distance_reply(reply, 'OK:DISTANCE_STOP:')
+        if distance is not None and distance <= command.stop_distance_mm:
+            return 'acknowledged', f'Ultrasonic stop condition reached at {distance} mm'
+        if reply == 'ERROR:DISTANCE_NOT_REACHED':
+            return 'failed', 'Forward movement stopped at the time limit before reaching the distance threshold'
+        if reply == 'ERROR:DISTANCE_UNAVAILABLE':
+            return 'failed', 'No valid ultrasonic reading; guarded movement was not started or was stopped'
+
+        return 'unknown', f'No confirmed distance stop: {reply[:80]}'
     if reply.startswith("OK"):
         return "acknowledged", "ESP32 replied OK; movement not sensor-verified"
     return "unknown", "ESP32 error reply; physical outcome not proven: " + reply[:80]
@@ -60,11 +90,32 @@ def check_connection():
     return 0
 
 
+def check_distance() -> int:
+    try:
+        distance = read_distance_mm()
+    except OSError as error:
+        print(f'UDP error: {error}')
+
+        return 1
+    if distance is None:
+        print('No valid ultrasonic reading. Check the sensor and the deployed firmware.')
+
+        return 1
+    print(f'Ultrasonic distance: {distance} mm')
+
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Test UDP without moving the robot")
-    if parser.parse_args().check:
+    checks = parser.add_mutually_exclusive_group()
+    checks.add_argument('--check', action='store_true', help='Test UDP without moving the robot')
+    checks.add_argument('--distance', action='store_true', help='Read the ultrasonic distance without moving')
+    args = parser.parse_args()
+    if args.check:
         return check_connection()
+    if args.distance:
+        return check_distance()
 
     print(f"Bridge started: UDP {config.robot_ip}:{config.robot_udp_port}")
     print("Do not start mock_robot.py simultaneously.")

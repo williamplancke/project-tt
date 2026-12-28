@@ -75,8 +75,7 @@ def send_action(action: RobotAction, robot_id: str, timeout_seconds: float = con
             declare_queues(channel)
             channel.confirm_delivery()
             # Timestamp is created immediately before publish, after connection setup.
-            command = RobotCommand(robot_id=robot_id, action=action.action,
-                                   duration_s=action.duration_s)
+            command = RobotCommand(robot_id=robot_id, **action.model_dump())
             channel.basic_publish(
                 exchange="", routing_key=config.command_queue, mandatory=True,
                 body=command.model_dump_json().encode("utf-8"),

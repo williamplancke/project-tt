@@ -12,6 +12,10 @@ UDP_PORT = 5005
 
 MAX_DURATION = 1.0
 ACTION_GROUP_TIMEOUT_MS = 10000
+MIN_STOP_DISTANCE_MM = 100
+MAX_STOP_DISTANCE_MM = 2000
+MAX_USABLE_DISTANCE_MM = 4000
+DISTANCE_SAMPLE_INTERVAL_MS = 50
 
 MOVEMENTS = {
     "FORWARD": (40, 0),
@@ -48,11 +52,77 @@ def connect_wifi():
     return wlan
 
 
-def execute_command(command, mechdog):
+def open_sonar() -> object:
+    # Optional so a board without the sensor can still use unguarded commands.
+    try:
+        import Hiwonder_IIC
+    except ImportError:
+        print('Ultrasonic sensor driver unavailable')
+
+        return None
+
+    try:
+        return Hiwonder_IIC.I2CSonar(Hiwonder_IIC.IIC(1))
+    except OSError as error:
+        print('Ultrasonic sensor setup failed:', error)
+
+        return None
+
+
+def read_distance_mm(sonar: object) -> 'int | None':
+    if sonar is None:
+        return None
+
+    try:
+        distance = sonar.getDistance()
+    except OSError:
+        return None
+
+    # Do not treat out-of-range values as evidence of a clear path.
+    return distance if type(distance) is int and 0 < distance <= MAX_USABLE_DISTANCE_MM else None
+
+
+def guarded_forward(mechdog: object, sonar: object, duration_s: float, stop_distance_mm: int) -> str:
+    distance = read_distance_mm(sonar)
+    if distance is None:
+        return 'ERROR:DISTANCE_UNAVAILABLE'
+    if distance <= stop_distance_mm:
+        return f'OK:DISTANCE_STOP:{distance}'
+
+    duration_ms = int(duration_s * 1000)
+    started_at = time.ticks_ms()
+    try:
+        mechdog.move(*MOVEMENTS['FORWARD'])
+        remaining_ms = duration_ms - time.ticks_diff(time.ticks_ms(), started_at)
+        while remaining_ms > 0:
+            time.sleep_ms(min(DISTANCE_SAMPLE_INTERVAL_MS, remaining_ms))
+            remaining_ms = duration_ms - time.ticks_diff(time.ticks_ms(), started_at)
+            if remaining_ms <= 0:
+                return 'ERROR:DISTANCE_NOT_REACHED'
+            distance = read_distance_mm(sonar)
+            if distance is None:
+                return 'ERROR:DISTANCE_UNAVAILABLE'
+            if distance <= stop_distance_mm:
+                return f'OK:DISTANCE_STOP:{distance}'
+            remaining_ms = duration_ms - time.ticks_diff(time.ticks_ms(), started_at)
+    finally:
+        mechdog.move(0, 0)
+
+    return 'ERROR:DISTANCE_NOT_REACHED'
+
+
+def execute_command(command: str, mechdog: object, sonar: object = None) -> tuple:
     """Return (response, keep_running); None defers an action group's reply."""
 
-    if command == "PING":
-        return "OK:PING", True
+    if command == 'PING':
+        return 'OK:PING', True
+    if command == 'DISTANCE':
+        distance = read_distance_mm(sonar)
+
+        if distance is None:
+            return 'ERROR:DISTANCE_UNAVAILABLE', True
+
+        return f'OK:DISTANCE:{distance}', True
 
     print("Executing:", command)
 
@@ -78,11 +148,15 @@ def execute_command(command, mechdog):
         if mechdog.action_run(action_group) is False:
             return "ERROR:ACTION_REJECTED", True
         return None, True
+    fields = command.split(':')
+    if len(fields) not in (2, 3):
+        return 'ERROR:INVALID_COMMAND', True
+    action, duration_text = fields[:2]
     try:
-        action, duration_text = command.split(":", 1)
         duration = float(duration_text)
-    except (ValueError, AttributeError):
-        return "ERROR:INVALID_COMMAND", True
+        stop_distance_mm = int(fields[2]) if len(fields) == 3 else None
+    except ValueError:
+        return 'ERROR:INVALID_COMMAND', True
 
     if action not in MOVEMENTS:
         return "ERROR:UNKNOWN_ACTION", True
@@ -91,6 +165,12 @@ def execute_command(command, mechdog):
         return "ERROR:INVALID_DURATION", True
     if not mechdog.action_is_over():
         return "ERROR:ACTION_BUSY", True
+
+    if stop_distance_mm is not None:
+        if action != 'FORWARD' or not MIN_STOP_DISTANCE_MM <= stop_distance_mm <= MAX_STOP_DISTANCE_MM:
+            return 'ERROR:INVALID_STOP_DISTANCE', True
+
+        return guarded_forward(mechdog, sonar, duration, stop_distance_mm), True
 
     step_length, turn_angle = MOVEMENTS[action]
 
@@ -117,7 +197,7 @@ def poll_action_group(sock, mechdog, pending):
     return pending
 
 
-def start_udp_server(mechdog):
+def start_udp_server(mechdog: object, sonar: object = None) -> None:
     """Listen for UDP commands until shutdown."""
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -142,7 +222,7 @@ def start_udp_server(mechdog):
             command = data.decode("utf-8").strip().upper()
             print("Received:", command, "from", address)
 
-            if pending is not None and command != "PING":
+            if pending is not None and command not in ('PING', 'DISTANCE'):
                 if command not in ("STOP", "SHUTDOWN"):
                     sock.sendto(b"ERROR:ACTION_BUSY", address)
                     continue
@@ -150,7 +230,7 @@ def start_udp_server(mechdog):
                 sock.sendto(b"ERROR:ACTION_INTERRUPTED", pending[1])
                 pending = None
 
-            response, running = execute_command(command, mechdog)
+            response, running = execute_command(command, mechdog, sonar)
             if response is None:
                 pending = (command, address, time.ticks_ms(), False)
             else:
@@ -173,7 +253,7 @@ def main():
         mechdog.move(0, 0)
 
         wlan = connect_wifi()
-        start_udp_server(mechdog)
+        start_udp_server(mechdog, open_sonar())
 
     finally:
         mechdog.move(0, 0)

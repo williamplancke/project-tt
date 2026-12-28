@@ -16,6 +16,9 @@ MIN_MOVEMENT_DURATION_S = 0.1
 MAX_MOVEMENT_DURATION_S = 2.0
 MAX_AMOUNT_OF_ACTIONS = 8
 ALLOWED_TOTAL_DURATION = 10
+MIN_STOP_DISTANCE_MM = 100
+MAX_STOP_DISTANCE_MM = 2000
+MAX_GUARDED_DURATION_S = 1.0
 
 ActionName = Literal[*ALLOWED_ACTIONS]  # type: ignore
 
@@ -31,6 +34,7 @@ def utc_now() -> datetime:
 class ProposedAction(BaseModel):
     action: str
     duration_s: float | None = None
+    stop_distance_mm: int | None = None
 
 
 class ProposedPlan(BaseModel):
@@ -43,14 +47,27 @@ class RobotAction(BaseModel):
         default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
     )
 
-    @model_validator(mode="after")
-    def validate_duration(self):
+    stop_distance_mm: int | None = Field(
+        default=None,
+        ge=MIN_STOP_DISTANCE_MM,
+        le=MAX_STOP_DISTANCE_MM,
+        strict=True,
+    )
+
+    @model_validator(mode='after')
+    def validate_duration(self) -> 'RobotAction':
         if self.action == "stop" and self.duration_s is not None:
             raise ValueError("STOP must not have a duration")
         if self.action in ACTION_GROUPS and self.duration_s is not None:
             raise ValueError("Action groups must not have a duration")
         if self.action in TIMED_MOVEMENTS and self.duration_s is None:
-            raise ValueError("Movement requires a duration")
+            raise ValueError('Movement requires a duration')
+        if self.stop_distance_mm is not None:
+            if self.action != 'forward':
+                raise ValueError('A distance stop condition is only supported for forward movement')
+            if self.duration_s is not None and self.duration_s > MAX_GUARDED_DURATION_S:
+                raise ValueError(f'Guarded forward movement is limited to {MAX_GUARDED_DURATION_S} seconds')
+
         return self
 
 
@@ -65,13 +82,9 @@ class RobotActionPlan(BaseModel):
         return self
 
 
-class RobotCommand(BaseModel):
+class RobotCommand(RobotAction):
     command_id: str = Field(default_factory=new_command_id)
     robot_id: str
-    action: ActionName # type: ignore
-    duration_s: float | None = Field(
-        default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
-    )
     created_at: datetime = Field(default_factory=utc_now)
 
 

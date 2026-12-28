@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from shared.config import config
 from shared.messaging import declare_queues, open_connection, publish_status
-from shared.models import RobotAction, RobotCommand, RobotStatus
+from shared.models import RobotCommand, RobotStatus
 
 
 def validate_command(body: bytes) -> RobotCommand:
@@ -15,7 +15,7 @@ def validate_command(body: bytes) -> RobotCommand:
     age = (datetime.now(timezone.utc) - command.created_at).total_seconds()
     if not - 2 <= age <= config.command_max_age_s:
         raise ValueError("Expired or future-dated command")
-    RobotAction(action=command.action, duration_s=command.duration_s)
+
     return command
 
 

@@ -3,8 +3,11 @@ from pydantic import ValidationError
 from shared.config import config
 from shared.models import (
     ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
-    MAX_AMOUNT_OF_ACTIONS, ProposedPlan, RobotActionPlan, ACTION_GROUPS
+    MAX_AMOUNT_OF_ACTIONS, ProposedPlan, RobotActionPlan, ACTION_GROUPS,
+    MAX_GUARDED_DURATION_S, MAX_STOP_DISTANCE_MM, MIN_STOP_DISTANCE_MM,
 )
+
+DISTANCE_STOP_RULE = f'''For forward movement with an explicit obstacle stop distance, set stop_distance_mm to that distance in millimeters ({MIN_STOP_DISTANCE_MM}–{MAX_STOP_DISTANCE_MM}) and use a duration of at most {MAX_GUARDED_DURATION_S} seconds. This is a maximum runtime, not a guarantee of reaching the threshold. For other actions, use null. If the requested stop condition is vague or unsupported, do not replace it with unguarded movement; return {{"actions": []}}.'''
 
 SYSTEM_PROMPT = f'''You extract robot actions from a user's request.
 Return JSON matching the provided schema. Allowed robot actions: {', '.join(ALLOWED_ACTIONS)}.
@@ -15,6 +18,7 @@ For unsupported actions (jump, dance, bark), keep the requested action name
 so downstream validation can reject it. Do not invent actions or durations. Spelling mistakes in your instructions are intentional, do not correct them.
 Timed movements ({', '.join(TIMED_MOVEMENTS)}) require a duration from {MIN_MOVEMENT_DURATION_S} to {MAX_MOVEMENT_DURATION_S} seconds; if unspecified, use null (validation will reject it).
 Stop and named action groups take no duration; use null unless the user explicitly supplied one, which validation will reject.
+{DISTANCE_STOP_RULE}
 If no actions can be extracted, return {{"actions": []}}.
 Only extract instructions; do not claim the robot has moved.'''
 
@@ -25,6 +29,7 @@ Provide actions that align with the spirit of instruction.
 Spelling mistakes in your instructions are intentional, do not correct them.
 Timed movements ({', '.join(TIMED_MOVEMENTS)}) require a duration from {MIN_MOVEMENT_DURATION_S} to {MAX_MOVEMENT_DURATION_S} seconds; choose a fitting duration within these bounds.
 Stop and named action groups ({', '.join(ACTION_GROUPS)}) take no duration; use null.
+{DISTANCE_STOP_RULE}
 If you have absolutely no clue what actions can be applied to the instruction, return {{"actions": []}}.
 The maximum amount of actions you are allowed to propose within the sequence is {MAX_AMOUNT_OF_ACTIONS}.
 Only extract instructions; do not claim the robot has moved.'''
