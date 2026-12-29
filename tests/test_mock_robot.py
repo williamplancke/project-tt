@@ -6,8 +6,28 @@ import pytest
 
 import robot.mock
 import robot.consumer
-from shared.config import config
-from shared.models import RobotCommand
+import robot.simulations as simulations
+import shared.config as settings
+import shared.models as models
+
+
+def test_forward_returns_updated_distance(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings.config, 'mock_mode', settings.MockMode.OK)
+    monkeypatch.setattr(robot.mock, 'sensor', simulations.SimulatedUltrasonicSensor(distance_mm=800))
+    monkeypatch.setattr(robot.mock.time, 'sleep', Mock())
+    publish_status = Mock()
+    monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
+    command = models.RobotCommand(robot_id=settings.config.robot_id, action='forward', duration_s=1)
+
+    robot.mock.on_command(Mock(), Mock(delivery_tag=1), Mock(), command.model_dump_json().encode())
+
+    publish_status.assert_called_once()
+    _, status = publish_status.call_args.args
+    assert status.command_id == command.command_id
+    assert status.status == 'acknowledged'
+    assert status.observations is not None
+    assert status.observations.distance_mm == 650
+
 
 @pytest.mark.parametrize(
     ('action', 'duration_s', 'expected_status', 'expected_detail'),
@@ -29,7 +49,7 @@ def test_mock_reports_status_with_original_id(
     publish_status = Mock()
     monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
     channel = Mock()
-    command = RobotCommand(robot_id=config.robot_id, action='pee')
+    command = models.RobotCommand(robot_id=settings.config.robot_id, action='pee')
     # Modify the raw payload to exercise consumer-side rejection of invalid input.
     payload = command.model_dump(mode='json')
     payload.update(action=action, duration_s=duration_s)
