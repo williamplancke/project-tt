@@ -6,7 +6,7 @@ def execute_plan(plan: models.RobotActionPlan) -> list[models.RobotStatus]:
     results = []
 
     for action in plan.actions:
-        status = messaging.send_action(action, robot_id=config.robot_id)
+        status = messaging.send_action(action)
         results.append(status)
 
         if status.status != models.StatusKind.ACKNOWLEDGED:

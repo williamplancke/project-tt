@@ -95,23 +95,14 @@ def execute(token: str = fa.Form(...)):
                 f'<p class="error">Robot bezig; voorstel niet uitgevoerd.</p>{instruction_form()}'
             )
     
-        try:
-            results = runner.execute_plan(plan)
-            output = html.escape(json.dumps(results, indent=2, ensure_ascii=False))
-            
-            return render_page(
-                f'''
-                <h2>Robotstatus</h2>
-                <pre>{output}</pre>
-                <p>Een ACK is geen fysieke sensorverificatie.</p>
-                {instruction_form()}
-                '''
-            )
-        # TODO this will catch things like assertions
-        except Exception:
-            return render_page(
-                f'''
-                <p class="error">Communicatie onzeker: controleer robot; niet opnieuw proberen.</p>
-                {instruction_form()}
-                '''
-            )
+        results = runner.execute_plan(plan)
+        output = html.escape(json.dumps(results, indent=2, ensure_ascii=False))
+        
+        return render_page(
+            f'''
+            <h2>Robotstatus</h2>
+            <pre>{output}</pre>
+            <p>Een ACK is geen fysieke sensorverificatie.</p>
+            {instruction_form()}
+            '''
+        )
