@@ -1,5 +1,6 @@
 """Data contracts: permissive LLM proposal versus strict executable actions."""
 import abc
+import enum
 from datetime import datetime, timezone
 from typing import Literal, get_args
 from uuid import uuid4
@@ -20,6 +21,7 @@ ALLOWED_ACTIONS = get_args(ActionName)
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
 MAX_MOVEMENT_DURATION_S = 2.0
+MAX_STEP_DURATION_S = 1.0
 MAX_AMOUNT_OF_ACTIONS = 8
 ALLOWED_TOTAL_DURATION = 10
 
@@ -57,6 +59,10 @@ class RobotAction(BaseModel):
         return self
 
 
+class StepAction(RobotAction, extra='forbid', strict=True):
+    duration_s: float | None = Field(default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_STEP_DURATION_S)
+
+
 class RobotActionPlan(BaseModel):
     actions: list[RobotAction] = Field(min_length=1, max_length=MAX_AMOUNT_OF_ACTIONS)
 
@@ -92,6 +98,9 @@ class ApproachObstacleGoal(Goal):
 
 AllowedGoal = ApproachObstacleGoal
 
+class Decision(enum.Enum):
+    GOAL_REACHED = 'goal_reached'
+    ABORT = 'abort'
 
 class RobotCommand(BaseModel):
     command_id: str = Field(default_factory=new_command_id)

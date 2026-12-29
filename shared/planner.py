@@ -1,5 +1,10 @@
-from ollama import Client
+import json
+
+import httpx
+from ollama import Client, ResponseError
 from pydantic import ValidationError
+
+import shared.models as models
 from shared.config import config
 from shared.models import (
     ALLOWED_ACTIONS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S, TIMED_MOVEMENTS,
@@ -29,6 +34,12 @@ If you have absolutely no clue what actions can be applied to the instruction, r
 The maximum amount of actions you are allowed to propose within the sequence is {MAX_AMOUNT_OF_ACTIONS}.
 Only extract instructions; do not claim the robot has moved.'''
 
+NEXT_ACTION_PROMPT = f'''Choose one action that makes progress towards the goal using the current observations.
+Return a single JSON action matching the schema. You will receive new observations after each action.
+For {', '.join(models.TIMED_MOVEMENTS)}, choose a duration_s between {models.MIN_MOVEMENT_DURATION_S} and {models.MAX_STEP_DURATION_S} seconds.
+For all other actions, use null for duration_s. Choose stop if you cannot make safe progress.'''
+
+
 def plan_from_text(message: str) -> RobotActionPlan:
     response = Client().chat(
         model=config.ollama_model,
@@ -42,6 +53,35 @@ def plan_from_text(message: str) -> RobotActionPlan:
     proposed = ProposedPlan.model_validate_json(response.message.content)
     # Separate extraction from strict executable validation.
     return RobotActionPlan.model_validate(proposed.model_dump())
+
+
+def request_action(goal: models.AllowedGoal, observations: models.Observations) -> models.RobotAction | None:
+    context = {
+        'goal': goal.model_dump(exclude={'follow_up_plan'}),
+        'observations': observations.model_dump(),
+    }
+    messages = [
+        {'role': 'system', 'content': NEXT_ACTION_PROMPT},
+        {'role': 'user', 'content': json.dumps(context)},
+    ]
+
+    with Client(timeout=30) as client:
+        try:
+            response = client.chat(
+                model=config.ollama_model,
+                messages=messages,
+                format=models.StepAction.model_json_schema(),
+                options={'temperature': 0},
+                think=False,
+            )
+        except (ConnectionError, httpx.RequestError, ResponseError):
+            return None
+
+    try:
+        return models.StepAction.model_validate_json(response.message.content or '')
+    except ValidationError:
+        return None
+
 
 def explain_rejection(error: ValidationError) -> str:
     return '; '.join(item['msg'] for item in error.errors())
