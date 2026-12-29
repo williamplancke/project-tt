@@ -1,7 +1,9 @@
 """Data contracts: permissive LLM proposal versus strict executable actions."""
+import abc
 from datetime import datetime, timezone
 from typing import Literal, get_args
 from uuid import uuid4
+
 from pydantic import BaseModel, Field, model_validator
 
 ActionGroup = Literal[
@@ -64,6 +66,31 @@ class RobotActionPlan(BaseModel):
         if total_seconds > ALLOWED_TOTAL_DURATION:
             raise ValueError(f"Total movement duration exceeds {ALLOWED_TOTAL_DURATION} seconds")
         return self
+
+
+class GoalCondition(BaseModel, extra='forbid'):
+    observation: Literal['distance_mm', 'is_upright']
+    operator: Literal['<=', '>=', '==']
+    value: int | bool
+
+
+class Goal(BaseModel, abc.ABC, extra='forbid'):
+    follow_up_plan: RobotActionPlan | None = None
+
+    @abc.abstractmethod
+    def get_conditions(self) -> list[GoalCondition]:
+        ...
+
+
+class ApproachObstacleGoal(Goal):
+    behaviour: Literal['approach_obstacle'] = 'approach_obstacle'
+    target_distance_mm: int = Field(gt=0, strict=True)
+
+    def get_conditions(self) -> list[GoalCondition]:
+        return [GoalCondition(observation='distance_mm', operator='<=', value=self.target_distance_mm)]
+
+
+AllowedGoal = ApproachObstacleGoal
 
 
 class RobotCommand(BaseModel):
