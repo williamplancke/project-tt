@@ -1,4 +1,5 @@
 """Shared consumer setup; callbacks are top-level functions, never nested."""
+import collections.abc as abc
 import json
 from datetime import datetime, timezone
 
@@ -41,7 +42,7 @@ def command_id_from_body(body: bytes) -> str:
     return command_id if isinstance(command_id, str) and command_id else "invalid"
 
 
-def consume_commands(on_message):
+def consume_commands(on_message: abc.Callable, *, poll: abc.Callable[[], bool] | None = None) -> None:
     connection = open_connection()
     try:
         channel = connection.channel()
@@ -49,7 +50,14 @@ def consume_commands(on_message):
         channel.basic_qos(prefetch_count=1)
         channel.basic_consume(queue=config.command_queue, on_message_callback=on_message, auto_ack=False)
         try:
-            channel.start_consuming()
+            if poll is None:
+                channel.start_consuming()
+            else:
+                while poll():
+                    connection.process_data_events(time_limit=0.05)
+
+                if channel.is_open:
+                    channel.stop_consuming()
         except KeyboardInterrupt:
             # Ctrl+C is an expected shutdown, not an application error.
             print("\nStopping command consumer...")

@@ -1,5 +1,6 @@
 """Run instead of robot_bridge.py, never simultaneously."""
-import time
+import collections.abc as abc
+import functools
 
 import pika
 import pika.adapters.blocking_connection as pika_bc
@@ -10,15 +11,8 @@ import robot.simulations as simulations
 import shared.config as settings
 import shared.models as models
 
-sensor = simulations.SimulatedUltrasonicSensor()
-imu = simulations.SimulatedIMU()
 
-
-def read_observations() -> models.Observations:
-    return models.Observations(distance_mm=sensor.read_distance_mm(), is_upright=imu.read_is_upright())
-
-
-def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver, properties: pika.BasicProperties, body: bytes) -> None:
+def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver, properties: pika.BasicProperties, body: bytes, *, simulation: simulations.Simulation) -> None:
     command_id = consumer.command_id_from_body(body)
     try:
         command = consumer.validate_command(body, allow_observe=True)
@@ -42,25 +36,30 @@ def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver
             assert False
 
     if command.action == 'observe':
-        observations = read_observations()
+        observations = simulation.read_observations()
         consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Observation completed', observations)
         return
 
-    time.sleep(command.duration_s or 0)
     if command.duration_s is not None:
-        sensor.apply_movement(command.action, command.duration_s)
+        if not simulation.apply_movement(command.action, command.duration_s):
+            consumer.finish_command(channel, method.delivery_tag, command_id, 'failed', 'Simulated movement blocked', simulation.read_observations())
+            return
 
-    observations = read_observations()
+    observations = simulation.read_observations()
     consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Mock action finished (simulation only)', observations)
 
 
-def main() -> None:
-    print("MockRobot started. Do not start robot_bridge.py simultaneously.")
+def run(simulation: simulations.Simulation, poll: abc.Callable[[], bool] | None = None) -> None:
+    print(f'MockRobot started with {type(simulation).__name__}. Run only one consumer per robot.')
     try:
-        consumer.consume_commands(on_command)
+        consumer.consume_commands(functools.partial(on_command, simulation=simulation), poll=poll)
     finally:
-        print("MockRobot stopped.")
+        print('MockRobot stopped.')
 
 
-if __name__ == "__main__":
+def main() -> None:
+    run(simulations.SimpleSimulation())
+
+
+if __name__ == '__main__':
     main()
