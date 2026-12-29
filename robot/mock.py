@@ -14,6 +14,8 @@ def on_command(
     properties: pika.BasicProperties, 
     body: bytes,
 ):
+    assert method.delivery_tag is not None
+    
     command = consumer.validate_command(body)
     
     if isinstance(command, str):

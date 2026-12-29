@@ -31,7 +31,9 @@ def plan_from_text(message: str) -> models.RobotActionPlan | str:
             format=models.RobotActionPlan.model_json_schema(),
             options={'temperature': 0},
             think=False,
-        )
+        )        
+    except ConnectionError:
+        return 'Cannot connect to Ollama'
     except ollama.RequestError:
         return 'No model provided'
     except ollama.ResponseError:

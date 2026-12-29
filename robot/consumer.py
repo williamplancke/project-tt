@@ -21,6 +21,9 @@ def consume_commands(
     ]
 ):
     with messaging.open_connection() as connection:
+        if connection is None:
+            return
+        
         channel = connection.channel()
         messaging.declare_queues(channel)
         channel.basic_qos(prefetch_count=1)

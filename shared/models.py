@@ -53,10 +53,7 @@ class TimedRobotAction(RobotActionBase):
 class ControlRobotAction(RobotActionBase):
     action: ControlAction
 
-RobotAction = typing.Annotated[
-    SimpleRobotAction | TimedRobotAction | ControlRobotAction,
-    pydantic.Field(discriminator='action'),
-]
+RobotAction = SimpleRobotAction | TimedRobotAction | ControlRobotAction
 
 def new_command_id() -> str:
     return str(uuid.uuid4())

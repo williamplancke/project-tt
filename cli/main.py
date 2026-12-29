@@ -2,7 +2,7 @@ import shared.planner as planner
 import shared.runner as runner
 
 def main():
-    print('MechDog Agent (type exit to quit)')
+    print('MechDog Agent (ctrl + c to quit)')
     
     try:
         while True:

@@ -13,9 +13,15 @@ COMMAND_LOCK = threading.Lock()
 
 @contextlib.contextmanager
 def open_connection():
-    connection = pika.BlockingConnection(
-        pika.URLParameters(config.amqp_url)
-    )
+    try:
+        connection = pika.BlockingConnection(pika.URLParameters(config.amqp_url))
+    except pika.exceptions.AMQPConnectionError:
+        print(f'Cannot connect to AMQP. Check if an instance is running at {config.amqp_url}')
+        
+        yield None
+        
+        return
+    
     try:
         yield connection
     finally:
@@ -54,11 +60,19 @@ def publish_status(channel: pika_bc.BlockingChannel, status: models.RobotStatus)
 def send_action(action: models.RobotAction) -> models.RobotStatus:
     with COMMAND_LOCK:
         with open_connection() as connection:
+            command = models.RobotCommand(robot_id=config.robot_id, action=action)
+            
+            if connection is None:
+                return models.RobotStatus(
+                    command_id=command.command_id, 
+                    robot_id=config.robot_id, 
+                    status=models.StatusKind.UNKNOWN,
+                    detail=f'RabbitMQ communication error',
+                )
+            
             channel = connection.channel()
             declare_queues(channel)
             channel.confirm_delivery()
-            
-            command = models.RobotCommand(robot_id=config.robot_id, action=action)
             
             try:
                 channel.basic_publish(
