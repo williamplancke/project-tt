@@ -11,6 +11,11 @@ import shared.config as settings
 import shared.models as models
 
 sensor = simulations.SimulatedUltrasonicSensor()
+imu = simulations.SimulatedIMU()
+
+
+def read_observations() -> models.Observations:
+    return models.Observations(distance_mm=sensor.read_distance_mm(), is_upright=imu.read_is_upright())
 
 
 def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver, properties: pika.BasicProperties, body: bytes) -> None:
@@ -37,7 +42,7 @@ def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver
             assert False
 
     if command.action == 'observe':
-        observations = models.Observations(distance_mm=sensor.read_distance_mm())
+        observations = read_observations()
         consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Observation completed', observations)
         return
 
@@ -45,7 +50,7 @@ def on_command(channel: pika_bc.BlockingChannel, method: pika_spec.Basic.Deliver
     if command.duration_s is not None:
         sensor.apply_movement(command.action, command.duration_s)
 
-    observations = models.Observations(distance_mm=sensor.read_distance_mm())
+    observations = read_observations()
     consumer.finish_command(channel, method.delivery_tag, command_id, 'acknowledged', 'Mock action finished (simulation only)', observations)
 
 

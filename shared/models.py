@@ -78,6 +78,7 @@ class RobotCommand(BaseModel):
 
 class Observations(BaseModel):
     distance_mm: int | None = None
+    is_upright: bool | None = None
 
 
 class RobotStatus(BaseModel):
