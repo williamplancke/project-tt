@@ -34,10 +34,25 @@ If you have absolutely no clue what actions can be applied to the instruction, r
 The maximum amount of actions you are allowed to propose within the sequence is {MAX_AMOUNT_OF_ACTIONS}.
 Only extract instructions; do not claim the robot has moved.'''
 
+GOAL_PROMPT = f'''Translate the instruction into one goal. The only supported goal is approach_obstacle.
+It means approaching a wall or obstacle until the measured distance is at most the requested clearance.
+Convert the clearance to target_distance_mm in millimetres. A distance to travel is not a clearance.
+Always include follow_up_plan. Put actions requested AFTER reaching the goal there. Otherwise use null.
+Allowed follow-up actions: {', '.join(models.ALLOWED_ACTIONS)}. Sitting down is spelled sit_dowm.
+Timed movements take {models.MIN_MOVEMENT_DURATION_S} to {models.MAX_STEP_DURATION_S} seconds. Other actions take null.
+Example: "Approach the wall to 35 cm, then sit" gives
+{{"goal":{{"follow_up_plan":{{"actions":[{{"action":"sit_dowm","duration_s":null}}]}},"behaviour":"approach_obstacle","target_distance_mm":350}}}}
+Reaching the target already stops movement. Never add implicit actions.
+Example: "Walk until 50 cm from the wall" gives
+{{"goal":{{"follow_up_plan":null,"behaviour":"approach_obstacle","target_distance_mm":500}}}}
+If the goal, clearance or requested actions are unclear or unsupported, return {{"goal": null}}.'''
+
 NEXT_ACTION_PROMPT = f'''Choose one action that makes progress towards the goal using the current observations.
 Return a single JSON action matching the schema. You will receive new observations after each action.
+Reach the target within steps_remaining. Use the longest safe duration when far away and shorten it near the target.
 For {', '.join(models.TIMED_MOVEMENTS)}, choose a duration_s between {models.MIN_MOVEMENT_DURATION_S} and {models.MAX_STEP_DURATION_S} seconds.
-For all other actions, use null for duration_s. Choose stop if you cannot make safe progress.'''
+For all other actions, use null for duration_s. Choose stop if you cannot make safe progress.
+For timed movement, use the full {models.MAX_STEP_DURATION_S} second step unless a shorter step is needed to avoid overshooting. You have limited steps.'''
 
 
 def plan_from_text(message: str) -> RobotActionPlan:
@@ -55,14 +70,10 @@ def plan_from_text(message: str) -> RobotActionPlan:
     return RobotActionPlan.model_validate(proposed.model_dump())
 
 
-def request_action(goal: models.AllowedGoal, observations: models.Observations) -> models.RobotAction | None:
-    context = {
-        'goal': goal.model_dump(exclude={'follow_up_plan'}),
-        'observations': observations.model_dump(),
-    }
+def request_json(prompt: str, message: str, schema: dict) -> str | None:
     messages = [
-        {'role': 'system', 'content': NEXT_ACTION_PROMPT},
-        {'role': 'user', 'content': json.dumps(context)},
+        {'role': 'system', 'content': prompt},
+        {'role': 'user', 'content': message},
     ]
 
     with Client(timeout=30) as client:
@@ -70,15 +81,38 @@ def request_action(goal: models.AllowedGoal, observations: models.Observations) 
             response = client.chat(
                 model=config.ollama_model,
                 messages=messages,
-                format=models.StepAction.model_json_schema(),
+                format=schema,
                 options={'temperature': 0},
                 think=False,
             )
         except (ConnectionError, httpx.RequestError, ResponseError):
             return None
 
+    return response.message.content
+
+
+def goal_from_text(message: str) -> models.AllowedGoal | None:
+    content = request_json(GOAL_PROMPT, message, models.GoalProposal.model_json_schema(mode='serialization'))
+    if not content:
+        return None
+
+    proposal = models.GoalProposal.model_validate_json(content, strict=True, extra='forbid')
+
+    return proposal.goal
+
+
+def request_action(goal: models.AllowedGoal, observations: models.Observations, steps_remaining: int) -> models.RobotAction | None:
+    context = {
+        'goal': goal.model_dump(exclude={'follow_up_plan'}),
+        'observations': observations.model_dump(),
+        'steps_remaining': steps_remaining,
+    }
+    content = request_json(NEXT_ACTION_PROMPT, json.dumps(context), models.StepAction.model_json_schema())
+    if not content:
+        return None
+
     try:
-        return models.StepAction.model_validate_json(response.message.content or '')
+        return models.StepAction.model_validate_json(content)
     except ValidationError:
         return None
 

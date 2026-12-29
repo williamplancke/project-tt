@@ -80,8 +80,19 @@ class GoalCondition(BaseModel, extra='forbid'):
     value: int | bool
 
 
-class Goal(BaseModel, abc.ABC, extra='forbid'):
+class Goal(BaseModel, abc.ABC, extra='forbid', json_schema_serialization_defaults_required=True):
     follow_up_plan: RobotActionPlan | None = None
+
+    @model_validator(mode='after')
+    def validate_follow_up(self) -> 'Goal':
+        if self.follow_up_plan is None:
+            return self
+
+        for action in self.follow_up_plan.actions:
+            if action.duration_s is not None and action.duration_s > MAX_STEP_DURATION_S:
+                raise ValueError(f'Follow-up movements cannot exceed {MAX_STEP_DURATION_S} seconds')
+
+        return self
 
     @abc.abstractmethod
     def get_conditions(self) -> list[GoalCondition]:
@@ -97,6 +108,11 @@ class ApproachObstacleGoal(Goal):
 
 
 AllowedGoal = ApproachObstacleGoal
+
+
+class GoalProposal(BaseModel, extra='forbid'):
+    goal: AllowedGoal | None
+
 
 class Decision(enum.Enum):
     GOAL_REACHED = 'goal_reached'
