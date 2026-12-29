@@ -40,6 +40,33 @@ def test_goal_from_cli_uses_latest_feedback(monkeypatch: pytest.MonkeyPatch, cap
     assert 'Goal result: goal_reached' in capsys.readouterr().out
 
 
+def test_goal_memory_keeps_start_and_only_last_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    short_step = '{"action":"forward","duration_s":0.5}'
+    responses = mock.Mock(side_effect=[PROPOSAL, STEP, short_step, STEP, PROPOSAL, STEP])
+    observe = mock.Mock(side_effect=[reading(575), reading(350)])
+    send = mock.Mock(side_effect=[reading(425), reading(350), reading(200), reading(200), reading(200), reading(200)])
+    monkeypatch.setattr('builtins.input', mock.Mock(side_effect=[INSTRUCTION, 'YES', INSTRUCTION, 'YES', 'exit']))
+    monkeypatch.setattr(planner, 'request_json', responses)
+    monkeypatch.setattr(messaging, 'request_observations', observe)
+    monkeypatch.setattr(messaging, 'send_action', send)
+
+    cli.main()
+
+    first = json.loads(responses.call_args_list[1].args[1])
+    third = json.loads(responses.call_args_list[3].args[1])
+    next_goal = json.loads(responses.call_args_list[5].args[1])
+    assert first['starting_observations'] == first['observations']
+    assert 'previous_step' not in first
+    assert third['starting_observations'] == {'distance_mm': 575, 'is_upright': True}
+    assert third['previous_step'] == {
+        'observations_before': {'distance_mm': 425, 'is_upright': True},
+        'action': {'action': 'forward', 'duration_s': 0.5},
+    }
+    assert third['observations']['distance_mm'] == 350
+    assert next_goal['starting_observations']['distance_mm'] == 350
+    assert 'previous_step' not in next_goal
+
+
 @pytest.mark.parametrize('status', ['failed', 'unknown', 'rejected', 'acknowledged'])
 def test_no_follow_up_without_valid_feedback(monkeypatch: pytest.MonkeyPatch, status: str, capsys: pytest.CaptureFixture[str]) -> None:
     result = models.RobotStatus.model_validate({'command_id': 'test', 'robot_id': '01', 'status': status})

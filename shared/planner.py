@@ -48,6 +48,7 @@ Example: "Walk until 50 cm from the wall" gives
 If the goal, clearance or requested actions are unclear or unsupported, return {{"goal": null}}.'''
 
 NEXT_ACTION_PROMPT = f'''Choose one action that makes progress towards the goal using the current observations.
+Compare current observations with starting_observations for overall progress. Use previous_step to estimate the effect of the last action and adjust the next one.
 Return a single JSON action matching the schema. You will receive new observations after each action.
 Reach the target within steps_remaining. Use the longest safe duration when far away and shorten it near the target.
 For {', '.join(models.TIMED_MOVEMENTS)}, choose a duration_s between {models.MIN_MOVEMENT_DURATION_S} and {models.MAX_STEP_DURATION_S} seconds.
@@ -101,12 +102,15 @@ def goal_from_text(message: str) -> models.AllowedGoal | None:
     return proposal.goal
 
 
-def request_action(goal: models.AllowedGoal, observations: models.Observations, steps_remaining: int) -> models.RobotAction | None:
+def request_action(goal: models.AllowedGoal, observations: models.Observations, steps_remaining: int, memory: models.GoalMemory | None = None) -> models.RobotAction | None:
     context = {
         'goal': goal.model_dump(exclude={'follow_up_plan'}),
         'observations': observations.model_dump(),
         'steps_remaining': steps_remaining,
     }
+    if memory is not None:
+        context.update(memory.model_dump(exclude_none=True))
+
     content = request_json(NEXT_ACTION_PROMPT, json.dumps(context), models.StepAction.model_json_schema())
     if not content:
         return None

@@ -14,9 +14,13 @@ def execute_goal(goal: models.AllowedGoal, on_status: abc.Callable[[str, models.
 
     status = messaging.request_observations(settings.config.robot_id)
     on_status('observe', status)
+    if status.observations is None:
+        return models.Decision.ABORT
 
-    while status.status == 'acknowledged':
-        decision = behaviours.decide_next_action(goal, status.observations, steps_remaining)
+    memory = models.GoalMemory(starting_observations=status.observations)
+
+    while status.status == 'acknowledged' and status.observations is not None:
+        decision = behaviours.decide_next_action(goal, status.observations, steps_remaining, memory)
         match decision:
             case models.Decision.ABORT:
                 return models.Decision.ABORT
@@ -26,6 +30,7 @@ def execute_goal(goal: models.AllowedGoal, on_status: abc.Callable[[str, models.
 
                 return execute_follow_up(goal.follow_up_plan, on_status)
             case models.RobotAction():
+                observations_before = status.observations
                 status = messaging.send_action(decision, robot_id=settings.config.robot_id)
                 label = decision.action
                 if decision.duration_s is not None:
@@ -33,8 +38,10 @@ def execute_goal(goal: models.AllowedGoal, on_status: abc.Callable[[str, models.
 
                 on_status(label, status)
                 steps_remaining -= 1
-                if decision.action == 'stop':
+                if status.status != 'acknowledged' or decision.action == 'stop':
                     return models.Decision.ABORT
+
+                memory.previous_step = models.PreviousStep(observations_before=observations_before, action=decision)
             case _:
                 assert False
 

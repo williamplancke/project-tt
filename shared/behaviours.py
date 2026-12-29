@@ -3,7 +3,7 @@ import shared.models as models
 import shared.planner as planner
 
 
-def decide_next_action(goal: models.AllowedGoal, observations: models.Observations | None, steps_remaining: int = models.MAX_AMOUNT_OF_ACTIONS) -> models.RobotAction | models.Decision:
+def decide_next_action(goal: models.AllowedGoal, observations: models.Observations | None, steps_remaining: int = models.MAX_AMOUNT_OF_ACTIONS, memory: models.GoalMemory | None = None) -> models.RobotAction | models.Decision:
     if observations is None or observations.is_upright is not True:
         return models.Decision.ABORT
 
@@ -14,7 +14,7 @@ def decide_next_action(goal: models.AllowedGoal, observations: models.Observatio
             if steps_remaining <= 0:
                 return models.Decision.ABORT
 
-            action = planner.request_action(goal, observations, steps_remaining)
+            action = planner.request_action(goal, observations, steps_remaining, memory)
             if action is None:
                 return models.Decision.ABORT
 

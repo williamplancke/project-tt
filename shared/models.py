@@ -133,6 +133,16 @@ class Observations(BaseModel):
     is_upright: bool | None = None
 
 
+class PreviousStep(BaseModel):
+    observations_before: Observations
+    action: RobotAction
+
+
+class GoalMemory(BaseModel):
+    starting_observations: Observations
+    previous_step: PreviousStep | None = None
+
+
 class RobotStatus(BaseModel):
     command_id: str
     robot_id: str
