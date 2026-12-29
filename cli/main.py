@@ -1,6 +1,8 @@
 from pydantic import ValidationError
+
+import shared.runner as runner
 from shared.planner import plan_from_text, explain_rejection
-from shared.runner import execute_plan
+
 
 def main():
     print('MechDog AI CLI — type exit to quit')
@@ -23,8 +25,15 @@ def main():
             print('Cancelled')
             continue
         try:
-            for result in execute_plan(plan):
-                print(result)
+            for action, status in runner.execute_actions(plan):
+                distance_mm = None
+
+                if status.observations is not None:
+                    distance_mm = status.observations.distance_mm
+
+                print(f'{action.action} | {status.status} | Distance (mm): {distance_mm}')
+                if status.detail:
+                    print(f'  {status.detail}')
         except Exception as exc:
             print('Communication error; execution may be unknown:', exc)
 

@@ -1,14 +1,23 @@
 """Execute a validated plan sequentially and stop on uncertain outcomes."""
-from shared.config import config
-from shared.messaging import send_action
-from shared.models import RobotActionPlan
+import collections.abc as abc
 
-def execute_plan(plan: RobotActionPlan) -> list[dict]:
-    results = []
+import shared.config as settings
+import shared.messaging as messaging
+import shared.models as models
+
+def execute_actions(plan: models.RobotActionPlan) -> abc.Iterator[tuple[models.RobotAction, models.RobotStatus]]:
     for action in plan.actions:
-        status = send_action(action, robot_id=config.robot_id)
-        results.append(status.model_dump(mode="json"))
-        if status.status != "acknowledged":
-            break
-        
+        status = messaging.send_action(action, robot_id=settings.config.robot_id)
+        yield action, status
+
+        if status.status != 'acknowledged':
+            return
+
+
+def execute_plan(plan: models.RobotActionPlan) -> list[dict]:
+    results = []
+
+    for _, status in execute_actions(plan):
+        results.append(status.model_dump(mode='json'))
+
     return results
