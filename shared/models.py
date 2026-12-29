@@ -87,6 +87,7 @@ class RobotCommand(pydantic.BaseModel):
     
     @pydantic.model_validator(mode='after')
     def validate_command(self):
+        # This check will always succeed since we directly add the robot_id from config
         if self.robot_id != config.robot_id:
             raise ValueError('Wrong robot ID')
 
@@ -104,7 +105,6 @@ class RobotCommand(pydantic.BaseModel):
 
         return self
 
-# TODO do we need to inherit str
 class StatusKind(str, enum.Enum):
     ACKNOWLEDGED = 'acknowledged'
     UNKNOWN = 'unknown'

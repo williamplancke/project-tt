@@ -10,10 +10,13 @@ from shared.config import config
 import shared.models as models
 
 def to_udp_message(command: models.RobotCommand) -> str:
-    if command.action == 'stop' or command.action in models.ACTION_GROUPS:
-        return command.action.upper()
-
-    return f'{command.action.upper()}:{command.duration_s}'
+    match a := command.action:
+        case models.Action(), models.ControlAction():
+            return a.upper()
+        case models.TimedAction():
+            return f'{a.upper()}:{a.duration_s}'
+        
+    assert False
 
 def get_udp_request(message: str) -> str:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
@@ -21,10 +24,8 @@ def get_udp_request(message: str) -> str:
         udp_socket.connect((config.robot_ip, config.robot_udp_port))
         udp_socket.send(message.encode('utf-8'))
         
-        # TODO magic number
         response = udp_socket.recv(128)
 
-    # TODO why is it acceptable to ignore invalid UTF-8 here?
     return response.decode('utf-8', errors='replace').strip().upper()
 
 def send_udp_command(command: models.RobotCommand) -> tuple[models.StatusKind, str]:
@@ -33,7 +34,6 @@ def send_udp_command(command: models.RobotCommand) -> tuple[models.StatusKind, s
     if reply.startswith('OK'):
         return models.StatusKind.ACKNOWLEDGED, 'ESP32 replied OK; movement not sensor-verified'
     
-    # TODO magic number
     return models.StatusKind.UNKNOWN, 'ESP32 error reply; physical outcome not proven: ' + reply[:80]
 
 def on_command(
@@ -42,6 +42,8 @@ def on_command(
     properties: pika.BasicProperties, 
     body: bytes,
 ):
+    assert method.delivery_tag is not None
+    
     command = consumer.validate_command(body)
     
     if isinstance(command, str):
@@ -89,13 +91,16 @@ def check_connection() -> int:
         reply = get_udp_request('PING')
     except TimeoutError:
         print('No reply: check the ESP32 serial console, IP, UDP port, and network.')
+        
         return 1
     except OSError as error:
         print(f'UDP error: {error}')
+        
         return 1
     
     if reply != 'OK:PING':
         print(f'Received {reply!r}; check that the updated ESP32 firmware is running.')
+        
         return 1
     
     print('ESP32 replied OK:PING. UDP works; motor movement was not tested.')
@@ -112,10 +117,10 @@ def main():
     print(f'Bridge started: UDP {config.robot_ip}:{config.robot_udp_port}')
     print('Do not start mock_robot.py simultaneously.')
     
-    try:
-        consumer.consume_commands(on_command)
-    except KeyboardInterrupt:
-        pass
+    consumer.consume_commands(on_command)
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

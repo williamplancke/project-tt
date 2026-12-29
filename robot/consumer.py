@@ -1,6 +1,6 @@
 import typing
 
-from pika.adapters.blocking_connection import BlockingChannel
+import pika.adapters.blocking_connection as pika_bc
 import pydantic
 import pika
 
@@ -16,7 +16,7 @@ def validate_command(body: bytes) -> models.RobotCommand | str:
 
 def consume_commands(
     on_message: typing.Callable[
-        [BlockingChannel, pika.spec.Basic.Deliver, pika.BasicProperties, bytes], 
+        [pika_bc.BlockingChannel, pika.spec.Basic.Deliver, pika.BasicProperties, bytes], 
         None,
     ]
 ):
@@ -37,7 +37,7 @@ def consume_commands(
                 channel.stop_consuming()
 
 def finish_command(
-    channel: BlockingChannel, 
+    channel: pika_bc.BlockingChannel, 
     delivery_tag: int, 
     command_id: str, 
     status: models.StatusKind, 
@@ -49,6 +49,9 @@ def finish_command(
         status=status, 
         detail=detail,
     )
-
-    messaging.publish_status(channel, event)
+    
+    if not messaging.publish_status(channel, event):
+        print(f'Failed to send status {status} for command {command_id}')    
+    
     channel.basic_ack(delivery_tag)
+    

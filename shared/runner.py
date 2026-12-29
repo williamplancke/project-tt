@@ -1,5 +1,4 @@
 import shared.messaging as messaging
-from shared.config import config
 import shared.models as models
 
 def execute_plan(plan: models.RobotActionPlan) -> list[models.RobotStatus]:

@@ -2,6 +2,7 @@ import threading
 import contextlib
 import time
 
+import pika.adapters.blocking_connection as pika_bc
 import pika.exceptions
 import pika
 
@@ -21,7 +22,7 @@ def open_connection():
         if connection.is_open:
             connection.close()
 
-def declare_queues(channel):
+def declare_queues(channel: pika_bc.BlockingChannel):
     channel.queue_declare(
         queue=config.command_queue, 
         durable=True,
@@ -34,15 +35,21 @@ def declare_queues(channel):
         arguments={'x-message-ttl': 30000, 'x-max-length': 100},
     )
 
-def publish_status(channel, status: models.RobotStatus):
+def publish_status(channel: pika_bc.BlockingChannel, status: models.RobotStatus) -> bool:
     channel.confirm_delivery()
-    channel.basic_publish(
-        exchange='', 
-        routing_key=config.status_queue, 
-        mandatory=True,
-        body=status.model_dump_json().encode('utf-8'),
-        properties=pika.BasicProperties(content_type='application/json', delivery_mode=2),
-    )
+    
+    try:
+        channel.basic_publish(
+            exchange='', 
+            routing_key=config.status_queue, 
+            mandatory=True,
+            body=status.model_dump_json().encode('utf-8'),
+            properties=pika.BasicProperties(content_type='application/json', delivery_mode=2),
+        )
+    except (pika.exceptions.UnroutableError, pika.exceptions.NackError):
+        return False
+
+    return True
 
 def send_action(action: models.RobotAction) -> models.RobotStatus:
     with COMMAND_LOCK:
