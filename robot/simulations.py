@@ -15,3 +15,11 @@ class SimulatedUltrasonicSensor:
                 self.distance_mm = max(0, self.distance_mm - movement_mm)
             case 'backward':
                 self.distance_mm += movement_mm
+
+
+class SimulatedIMU:
+    def __init__(self, is_upright: bool = True) -> None:
+        self.is_upright = is_upright
+
+    def read_is_upright(self) -> bool:
+        return self.is_upright
