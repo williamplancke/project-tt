@@ -17,7 +17,7 @@ def test_testset_is_valid():
     cases = json.loads(run_eval.TESTSET.read_text(encoding='utf-8'))
     assert len(cases) >= 15
     categories = {case['category'] for case in cases}
-    assert {'dubbelzinnig', 'onmogelijk'} <= categories
+    assert {'ambiguous', 'impossible'} <= categories
     for case in cases:
         actions = case.get('allowed') or case['expect']
         if actions != 'reject':

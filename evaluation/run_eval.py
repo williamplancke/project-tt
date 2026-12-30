@@ -24,7 +24,7 @@ def ask(text: str) -> list[str] | str:
     plan = planner.plan_from_text(text)
 
     if plan in OLLAMA_ERRORS:
-        raise SystemExit(f'Meting gestopt: {plan}')
+        raise SystemExit(f'Evaluation stopped: {plan}')
 
     if isinstance(plan, str):
         return 'reject'
@@ -51,27 +51,27 @@ def run_case(case: dict) -> dict:
     }
 
 def print_summary(results: list[dict]) -> None:
-    print(f'\nNauwkeurigheid: {sum(r['correct'] for r in results)}/{len(results)}')
+    print(f'\nAccuracy: {sum(r['correct'] for r in results)}/{len(results)}')
 
     for category in dict.fromkeys(r['category'] for r in results):
         group = [r['correct'] for r in results if r['category'] == category]
         print(f'  {category:<13} {sum(group)}/{len(group)}')
 
     times = [r['seconds'] for r in results]
-    print(f'Latentie: gemiddeld {statistics.mean(times):.2f}s, mediaan {statistics.median(times):.2f}s, max {max(times):.2f}s')
+    print(f'Latency: mean {statistics.mean(times):.2f}s, median {statistics.median(times):.2f}s, max {max(times):.2f}s')
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', help='ander Ollama-model dan in .env')
-    parser.add_argument('--repeat', type=int, default=1, help='aantal keer per zin')
-    parser.add_argument('--out', help='resultaten ook als JSON opslaan')
+    parser.add_argument('--model', help='Ollama model to use instead of the one in .env')
+    parser.add_argument('--repeat', type=int, default=1, help='number of runs per sentence')
+    parser.add_argument('--out', help='also save the results as JSON')
     args = parser.parse_args()
 
     if args.model:
         planner.config.ollama_model = args.model
 
     cases = json.loads(TESTSET.read_text(encoding='utf-8'))
-    print(f'Model {planner.config.ollama_model}: {len(cases)} zinnen x {args.repeat}')
+    print(f'Model {planner.config.ollama_model}: {len(cases)} sentences x {args.repeat}')
     ask('Ga zitten')
 
     results = []
@@ -80,7 +80,7 @@ def main() -> None:
         for case in cases:
             result = run_case(case)
             results.append(result)
-            print(f'{'OK  ' if result['correct'] else 'FOUT'} {result['seconds']:5.2f}s  {result['text']}  ->  {result['got']}')
+            print(f'{'OK  ' if result['correct'] else 'FAIL'} {result['seconds']:5.2f}s  {result['text']}  ->  {result['got']}')
 
     print_summary(results)
 
