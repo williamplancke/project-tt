@@ -21,6 +21,7 @@ def test_approach_obstacle_with_follow_up() -> None:
 @pytest.mark.parametrize('payload', [
     {'behaviour': 'explore', 'target_distance_mm': 200},
     {'target_distance_mm': 200, 'conditions': [{'observation': 'distance_mm', 'operator': '>=', 'value': 200}]},
+    {'target_distance_mm': 200, 'follow_up_plan': {'actions': [{'action': 'forward', 'duration_s': 1.1}]}},
     {'target_distance_mm': 0},
     {'target_distance_mm': -1},
     {'target_distance_mm': True},

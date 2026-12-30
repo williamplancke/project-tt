@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 import robot.mock
-import robot.consumer
+import shared.messaging as messaging
 import robot.simulations as simulations
 import shared.config as settings
 import shared.models as models
@@ -16,8 +16,8 @@ def test_forward_returns_updated_distance(monkeypatch: pytest.MonkeyPatch) -> No
     simulation = simulations.SimpleSimulation()
     monkeypatch.setattr('time.sleep', Mock())
     publish_status = Mock()
-    monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
-    command = models.RobotCommand(robot_id=settings.config.robot_id, action='forward', duration_s=1)
+    monkeypatch.setattr(messaging, 'publish_status', publish_status)
+    command = models.RobotCommand(robot_id=settings.config.robot_id, action=models.TimedRobotAction(action=models.TimedAction.FORWARD, duration_s=1))
 
     robot.mock.on_command(Mock(), Mock(delivery_tag=1), Mock(), command.model_dump_json().encode(), simulation=simulation)
 
@@ -35,7 +35,7 @@ def test_observe_reports_fallen_robot(monkeypatch: pytest.MonkeyPatch) -> None:
     simulation = simulations.SimpleSimulation()
     simulation.imu.is_upright = False
     publish_status = Mock()
-    monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
+    monkeypatch.setattr(messaging, 'publish_status', publish_status)
     command = models.RobotCommand(robot_id=settings.config.robot_id, action='observe')
 
     robot.mock.on_command(Mock(), Mock(delivery_tag=1), Mock(), command.model_dump_json().encode(), simulation=simulation)
@@ -52,8 +52,8 @@ def test_observe_reports_fallen_robot(monkeypatch: pytest.MonkeyPatch) -> None:
     ('action', 'duration_s', 'expected_status', 'expected_detail'),
     [
         ('pee', None, 'acknowledged', 'Mock action finished'),
-        ('pee', 0.5, 'rejected', 'Action groups must not have a duration'),
-        ('forward', None, 'rejected', 'Movement requires a duration'),
+        ('pee', 0.5, 'rejected', 'Extra inputs are not permitted'),
+        ('forward', None, 'rejected', 'Field required'),
         ('forward', models.MAX_MOVEMENT_DURATION_S + 0.1, 'rejected', 'duration_s'),
         ('not_an_action', 0.5, 'rejected', 'action'),
         (7, 0.5, 'rejected', 'action'),
@@ -66,12 +66,14 @@ def test_mock_reports_status_with_original_id(
     monkeypatch.setattr(settings.config, 'mock_mode', settings.MockMode.OK)
     simulation = simulations.SimpleSimulation()
     publish_status = Mock()
-    monkeypatch.setattr(robot.consumer, 'publish_status', publish_status)
+    monkeypatch.setattr(messaging, 'publish_status', publish_status)
     channel = Mock()
-    command = models.RobotCommand(robot_id=settings.config.robot_id, action='pee')
+    command = models.RobotCommand(robot_id=settings.config.robot_id, action=models.SimpleRobotAction(action=models.Action.PEE))
     # Modify the raw payload to exercise consumer-side rejection of invalid input.
     payload = command.model_dump(mode='json')
-    payload.update(action=action, duration_s=duration_s)
+    payload['action'] = {'action': action}
+    if duration_s is not None:
+        payload['action']['duration_s'] = duration_s
 
     robot.mock.on_command(channel, SimpleNamespace(delivery_tag=1), None, json.dumps(payload).encode('utf-8'), simulation=simulation)
 

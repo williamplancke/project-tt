@@ -2,15 +2,16 @@ import runpy
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from pydantic import ValidationError
 
+import robot.bridge as bridge
 import shared.planner
 from shared.config import config
 from shared.models import (
-    ACTION_GROUPS, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
+    Action, MAX_MOVEMENT_DURATION_S, MIN_MOVEMENT_DURATION_S,
     RobotActionPlan, RobotCommand,
 )
 from robot.bridge import to_udp_message
@@ -26,11 +27,14 @@ def execute_command(monkeypatch):
     return runpy.run_path(str(firmware_path))['execute_command']
 
 
-@pytest.mark.parametrize('action', ACTION_GROUPS)
+@pytest.mark.parametrize('action', list(Action))
 def test_named_action_group_reaches_firmware(action, execute_command):
     plan = RobotActionPlan.model_validate({'actions': [{'action': action}]})
-    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, action=plan.actions[0])
     validated = validate_command(command.model_dump_json().encode('utf-8'))
+    
+    assert isinstance(validated, RobotCommand)
+    
     mechdog = Mock()
 
     wire_message = to_udp_message(validated)
@@ -122,7 +126,7 @@ def test_firmware_accepts_host_movement_duration_bounds(duration_s, execute_comm
     plan = RobotActionPlan.model_validate({
         'actions': [{'action': 'forward', 'duration_s': duration_s}],
     })
-    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, action=plan.actions[0])
     assert execute_command(to_udp_message(command), Mock()) == ('OK:FORWARD', True)
 
 
@@ -136,16 +140,16 @@ def test_turn_from_planner_output_reaches_firmware(
     response = SimpleNamespace(message=SimpleNamespace(
         content=f'{{"actions": [{{"action": "{action}", "duration_s": 0.5}}]}}',
     ))
-    client = Mock()
-    client.chat.return_value = response
-    monkeypatch.setattr(shared.planner, 'Client', Mock(return_value=client))
-    monkeypatch.setattr(shared.planner, 'OLLAMA_MODEL', 'stub')
+    client = MagicMock()
+    client.__enter__.return_value.chat.return_value = response
+    monkeypatch.setattr(shared.planner.ollama, 'Client', Mock(return_value=client))
     clock = Mock()
     monkeypatch.setitem(execute_command.__globals__, 'time', clock)
 
     plan = shared.planner.plan_from_text(request_text)
-    command = RobotCommand(robot_id=config.robot_id, **plan.actions[0].model_dump())
+    command = RobotCommand(robot_id=config.robot_id, action=plan.actions[0])
     validated = validate_command(command.model_dump_json().encode('utf-8'))
+    assert isinstance(validated, RobotCommand)
     mechdog = Mock()
 
     wire_message = to_udp_message(validated)
@@ -160,3 +164,16 @@ def test_firmware_rejects_duration_just_above_host_limit(execute_command):
     wire_message = f'FORWARD:{MAX_MOVEMENT_DURATION_S + 0.01}'
     assert execute_command(wire_message, mechdog) == ('ERROR:INVALID_DURATION', True)
     assert not mechdog.mock_calls
+
+
+def test_bridge_rejects_observation_without_udp(monkeypatch):
+    command = RobotCommand(robot_id=config.robot_id, action='observe')
+    send = Mock()
+    finish = Mock()
+    monkeypatch.setattr(bridge, 'send_udp_command', send)
+    monkeypatch.setattr(bridge.consumer, 'finish_command', finish)
+
+    bridge.on_command(Mock(), SimpleNamespace(delivery_tag=1), Mock(), command.model_dump_json().encode())
+
+    send.assert_not_called()
+    assert finish.call_args.args[2:4] == (command.command_id, 'rejected')

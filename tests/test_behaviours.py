@@ -13,7 +13,7 @@ def test_model_chooses_action_and_duration(action_name: str) -> None:
     observations = models.Observations(distance_mm=800, is_upright=True)
     proposal = {'action': action_name, 'duration_s': 0.4}
 
-    with mock.patch('shared.planner.Client') as client:
+    with mock.patch('shared.planner.ollama.Client') as client:
         chat = client.return_value.__enter__.return_value.chat
         chat.return_value.message.content = json.dumps(proposal)
         decision = behaviours.decide_next_action(goal, observations)
@@ -39,7 +39,7 @@ def test_skip_model_when_finished_or_unsafe(distance_mm: int | None, is_upright:
     goal = models.ApproachObstacleGoal(target_distance_mm=200)
     observations = models.Observations(distance_mm=distance_mm, is_upright=is_upright)
 
-    with mock.patch('shared.planner.Client') as client:
+    with mock.patch('shared.planner.ollama.Client') as client:
         assert behaviours.decide_next_action(goal, observations) is expected
 
     client.assert_not_called()
@@ -63,7 +63,7 @@ def test_abort_invalid_proposal(response: str) -> None:
     goal = models.ApproachObstacleGoal(target_distance_mm=200)
     observations = models.Observations(distance_mm=800, is_upright=True)
 
-    with mock.patch('shared.planner.Client') as client:
+    with mock.patch('shared.planner.ollama.Client') as client:
         chat = client.return_value.__enter__.return_value.chat
         chat.return_value.message.content = response
         assert behaviours.decide_next_action(goal, observations) is models.Decision.ABORT
@@ -73,7 +73,7 @@ def test_abort_when_model_unavailable() -> None:
     goal = models.ApproachObstacleGoal(target_distance_mm=200)
     observations = models.Observations(distance_mm=800, is_upright=True)
 
-    with mock.patch('shared.planner.Client') as client:
+    with mock.patch('shared.planner.ollama.Client') as client:
         chat = client.return_value.__enter__.return_value.chat
         chat.side_effect = ConnectionError
         assert behaviours.decide_next_action(goal, observations) is models.Decision.ABORT

@@ -9,15 +9,15 @@ import shared.models as models
 
 def test_cli_shows_distance_per_action(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     plan = models.RobotActionPlan(actions=[
-        models.RobotAction(action='forward', duration_s=1),
-        models.RobotAction(action='stop'),
+        models.TimedRobotAction(action=models.TimedAction.FORWARD, duration_s=1),
+        models.ControlRobotAction(action=models.ControlAction.STOP),
     ])
     statuses = [
         models.RobotStatus(command_id='1', robot_id='01', status='acknowledged', observations=models.Observations(distance_mm=650)),
         models.RobotStatus(command_id='2', robot_id='01', status='unknown', detail='Timeout'),
     ]
     monkeypatch.setattr('builtins.input', mock.Mock(side_effect=['Walk and stop', 'YES', 'exit']))
-    monkeypatch.setattr(cli, 'plan_from_text', mock.Mock(return_value=plan))
+    monkeypatch.setattr(cli.planner, 'plan_from_text', mock.Mock(return_value=plan))
     monkeypatch.setattr(messaging, 'send_action', mock.Mock(side_effect=statuses))
 
     cli.main()
