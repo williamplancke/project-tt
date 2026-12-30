@@ -1,9 +1,3 @@
-'''Stuur elke zin uit testset.json door de planner en meet nauwkeurigheid en latentie.
-
-Starten vanuit de projectmap:
-    python -m evaluation.run_eval
-    python -m evaluation.run_eval --model qwen3:4b --repeat 3 --out evaluation/results.json
-'''
 import argparse
 import json
 import pathlib
@@ -14,7 +8,6 @@ import shared.models as models
 import shared.planner as planner
 
 TESTSET = pathlib.Path(__file__).with_name('testset.json')
-# De planner geeft ook deze meldingen als tekst terug, maar dat zijn geen afgewezen zinnen.
 OLLAMA_ERRORS = (
     'Cannot connect to Ollama',
     'No model provided',
@@ -22,14 +15,12 @@ OLLAMA_ERRORS = (
 )
 
 def to_text(action: models.RobotAction) -> str:
-    '''RobotAction -> 'forward:0.5' of 'sit_dowm', zoals in de testset.'''
     if isinstance(action, models.TimedRobotAction):
         return f'{action.action.value}:{action.duration_s:g}'
 
     return action.action.value
 
 def ask(text: str) -> list[str] | str:
-    '''Geeft de lijst acties terug, of 'reject' als de planner de zin afwijst.'''
     plan = planner.plan_from_text(text)
 
     if plan in OLLAMA_ERRORS:
@@ -44,7 +35,6 @@ def is_correct(case: dict, got: list[str] | str) -> bool:
     if 'allowed' not in case:
         return got == case['expect']
 
-    # Open opdracht: elk plan is goed zolang het alleen toegelaten acties gebruikt.
     return got != 'reject' and all(action in case['allowed'] for action in got)
 
 def run_case(case: dict) -> dict:
@@ -82,7 +72,7 @@ def main() -> None:
 
     cases = json.loads(TESTSET.read_text(encoding='utf-8'))
     print(f'Model {planner.config.ollama_model}: {len(cases)} zinnen x {args.repeat}')
-    ask('Ga zitten')  # eerste vraag laadt het model; niet meetellen
+    ask('Ga zitten')
 
     results = []
 

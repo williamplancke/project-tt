@@ -5,7 +5,6 @@ import shared.models as models
 
 @pytest.fixture(autouse=True)
 def fixed_speed(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Vaste snelheid, zodat de tests blijven kloppen na het kalibreren.
     monkeypatch.setattr(distance, 'SPEED_M_PER_S', {'forward': 0.15, 'backward': 0.1})
 
 @pytest.mark.parametrize('direction, distance_m, durations', [

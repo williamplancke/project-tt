@@ -22,7 +22,6 @@ def test_testset_is_valid():
         actions = case.get('allowed') or case['expect']
         if actions != 'reject':
             for action in actions:
-                # Vangt tikfouten zoals sit_down in plaats van sit_dowm.
                 assert action.split(':')[0] in ALLOWED_ACTIONS, (case['text'], action)
 
 
