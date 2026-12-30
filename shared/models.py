@@ -84,6 +84,7 @@ class GoalCondition(pydantic.BaseModel, extra='forbid'):
 
 
 class Goal(pydantic.BaseModel, abc.ABC, extra='forbid', json_schema_serialization_defaults_required=True):
+    examples: typing.ClassVar[tuple[tuple[str, dict], ...]] = ()
     follow_up_plan: RobotActionPlan | None = None
 
     @abc.abstractmethod
@@ -92,6 +93,14 @@ class Goal(pydantic.BaseModel, abc.ABC, extra='forbid', json_schema_serializatio
 
 
 class ApproachObstacleGoal(Goal): # Goal that is ment to be the walk to wall use case.
+    examples = (
+        ('Walk to within 50 cm of the wall.', {'target_distance_mm': 500}),
+        ('Approach the wall to 35 cm, then sit down.', {
+            'target_distance_mm': 350,
+            'follow_up_plan': {'actions': [{'action': Action.SIT_DOWN}]},
+        }),
+    )
+
     behaviour: typing.Literal['approach_obstacle'] = pydantic.Field(
         default='approach_obstacle',
         description='Approach a wall or obstacle until the measured distance is at most the requested clearance.',

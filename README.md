@@ -11,15 +11,35 @@
 7. Install project dependencies: `pip install -r .\requirements.txt`
 8. Make a copy of `.env.example` and name it `.env`
 
+### Optional 2D simulation (IR-SIM)
+
+Run once from the project root (tested with Python 3.13).
+
+```powershell
+py -3.13 -m venv experiments/ir_sim/.venv
+.\experiments\ir_sim\.venv\Scripts\python.exe -m pip install -r experiments/ir_sim/requirements.txt
+```
+
 ## Running
-1. Start LavinMQ with: `docker compose -f 'docker-compose.yml' up --build`
-2. Activate the Python environment: `.\venv\Scripts\Activate.ps1`
-3. Start either the mock robot or robot bridge:
-   - Mock robot: `python -m robot.mock`
-   - Bridge: `python -m robot.bridge`
-4. Then start either the CLI or web application:
-   - CLI: `python -m cli.main`
-   - Web app: `uvicorn gui.main:app --host 127.0.0.1 --port 8000`
+
+Start LavinMQ with `docker compose up -d`. Open two terminals in the project root.
+
+**Terminal 1** - Start only one robot.
+
+- 1D mock: `.\venv\Scripts\python.exe -m robot.mock`
+- 2D mock: `.\experiments\ir_sim\.venv\Scripts\python.exe -m experiments.ir_sim.main`
+- Bridge: `.\venv\Scripts\python.exe -m robot.bridge`
+
+**Terminal 2** - Activate `.\venv\Scripts\Activate.ps1` and start either interface.
+
+- CLI: `python -m cli.main`
+- Web app: `uvicorn gui.main:app --host 127.0.0.1 --port 8000`
+
+With either mock, use `/goal` in the CLI to let the agent choose each movement based on sensor feedback.
+
+```text
+/goal Walk towards the wall until you are 20 cm away, then sit down.
+```
 
 ## Troubleshooting
 ### UDP timeout / robot does not move

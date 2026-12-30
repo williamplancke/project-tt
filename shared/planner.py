@@ -1,5 +1,6 @@
 import dataclasses
 import json
+import typing
 
 import httpx
 import pydantic
@@ -27,12 +28,28 @@ SYSTEM_PROMPT = f'''
 ACTION_ADAPTER = pydantic.TypeAdapter(models.RobotAction)
 
 GOAL_SCHEMA = models.GoalProposal.model_json_schema(mode='serialization')
-GOAL_PROMPT = f'''Choose one goal from the schema below that matches the instruction.
-Convert quantities to the units specified by the fields. Never guess missing values.
-Include only actions explicitly requested after reaching the goal in follow_up_plan. Otherwise use null.
-Use exact action names from the schema. Omit duration_s for non-timed actions.
-If the goal, required values or requested actions are unclear or unsupported, return {{"goal": null}}.
-{json.dumps(GOAL_SCHEMA, separators=(',', ':'))}'''
+
+def goal_prompt() -> str:
+    instructions = ['''Extract one supported goal. Convert quantities to the required units.
+        Return {"goal": null} if the goal, required values or requested actions are unclear or unsupported.
+        Use null for follow_up_plan unless the user explicitly requests actions after the goal.
+        One requested follow-up means exactly one action. Preserve order and stop after the last requested action.
+        Never add actions to reach the goal, reset posture, or fill the action limit.
+        Omit duration_s for non-timed actions.''']
+
+    for goal_type in typing.get_args(models.AllowedGoal) or (models.AllowedGoal,):
+        for name, field in goal_type.model_fields.items():
+            if field.description:
+                instructions.append(f'{name}: {field.description}')
+
+        for message, values in goal_type.examples:
+            proposal = models.GoalProposal(goal=goal_type.model_validate(values))
+            instructions.append(f'{message}\n{proposal.model_dump_json()}')
+
+    return '\n'.join(instructions)
+
+
+GOAL_PROMPT = goal_prompt()
 
 NEXT_ACTION_PROMPT = f'''Choose one action that makes progress towards the goal using the current observations.
 Compare current observations with starting_observations for overall progress. Use previous_step to estimate the effect of the last action and adjust the next one.
