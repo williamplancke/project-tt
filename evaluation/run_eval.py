@@ -10,25 +10,32 @@ import pathlib
 import statistics
 import time
 
-import pydantic
-
 import shared.models as models
 import shared.planner as planner
 
 TESTSET = pathlib.Path(__file__).with_name('testset.json')
+# De planner geeft ook deze meldingen als tekst terug, maar dat zijn geen afgewezen zinnen.
+OLLAMA_ERRORS = (
+    'Cannot connect to Ollama',
+    'No model provided',
+    'Ollama could not fulfill the request',
+)
 
 def to_text(action: models.RobotAction) -> str:
     '''RobotAction -> 'forward:0.5' of 'sit_dowm', zoals in de testset.'''
-    if action.duration_s is None:
-        return action.action
+    if isinstance(action, models.TimedRobotAction):
+        return f'{action.action.value}:{action.duration_s:g}'
 
-    return f'{action.action}:{action.duration_s:g}'
+    return action.action.value
 
 def ask(text: str) -> list[str] | str:
     '''Geeft de lijst acties terug, of 'reject' als de planner de zin afwijst.'''
-    try:
-        plan = planner.plan_from_text(text)
-    except pydantic.ValidationError:
+    plan = planner.plan_from_text(text)
+
+    if plan in OLLAMA_ERRORS:
+        raise SystemExit(f'Meting gestopt: {plan}')
+
+    if isinstance(plan, str):
         return 'reject'
 
     return [to_text(action) for action in plan.actions]

@@ -1,7 +1,16 @@
 import json
 
+import pytest
+
 import evaluation.run_eval as run_eval
 import shared.models as models
+import shared.planner as planner
+
+ALLOWED_ACTIONS = {
+    action.value
+    for kind in (models.Action, models.TimedAction, models.ControlAction)
+    for action in kind
+}
 
 
 def test_testset_is_valid():
@@ -14,7 +23,7 @@ def test_testset_is_valid():
         if actions != 'reject':
             for action in actions:
                 # Vangt tikfouten zoals sit_down in plaats van sit_dowm.
-                assert action.split(':')[0] in models.ALLOWED_ACTIONS, (case['text'], action)
+                assert action.split(':')[0] in ALLOWED_ACTIONS, (case['text'], action)
 
 
 def test_is_correct():
@@ -31,3 +40,24 @@ def test_is_correct():
     assert run_eval.is_correct(intent, ['boxing', 'handshake'])
     assert not run_eval.is_correct(intent, ['boxing', 'pee'])
     assert not run_eval.is_correct(intent, 'reject')
+
+
+def test_ask_turns_plan_into_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    plan = models.RobotActionPlan.model_validate({
+        'actions': [{'action': 'forward', 'duration_s': 0.5}, {'action': 'sit_dowm'}, {'action': 'stop'}],
+    })
+    monkeypatch.setattr(planner, 'plan_from_text', lambda text: plan)
+    assert run_eval.ask('test') == ['forward:0.5', 'sit_dowm', 'stop']
+
+
+def test_ask_rejects_invalid_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(planner, 'plan_from_text', lambda text: 'Field required')
+    assert run_eval.ask('test') == 'reject'
+
+
+@pytest.mark.parametrize('error', run_eval.OLLAMA_ERRORS)
+def test_ask_stops_when_ollama_fails(monkeypatch: pytest.MonkeyPatch, error: str) -> None:
+    monkeypatch.setattr(planner, 'plan_from_text', lambda text: error)
+
+    with pytest.raises(SystemExit):
+        run_eval.ask('test')
