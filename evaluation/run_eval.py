@@ -1,9 +1,13 @@
 import argparse
 import json
+import os
 import pathlib
 import statistics
 import time
 
+import ollama
+
+import evaluation.groq as groq
 import shared.models as models
 import shared.planner as planner
 
@@ -62,13 +66,20 @@ def print_summary(results: list[dict]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', help='Ollama model to use instead of the one in .env')
+    parser.add_argument('--model', help='model to use instead of the one in .env')
+    parser.add_argument('--groq', action='store_true', help='use the Groq API instead of Ollama')
     parser.add_argument('--repeat', type=int, default=1, help='number of runs per sentence')
     parser.add_argument('--out', help='also save the results as JSON')
     args = parser.parse_args()
 
     if args.model:
         planner.config.ollama_model = args.model
+
+    if args.groq:
+        if not os.getenv(groq.KEY_NAME):
+            raise SystemExit(f'{groq.KEY_NAME} is not set')
+
+        ollama.Client = groq.GroqClient
 
     cases = json.loads(TESTSET.read_text(encoding='utf-8'))
     print(f'Model {planner.config.ollama_model}: {len(cases)} sentences x {args.repeat}')
@@ -78,11 +89,17 @@ def main() -> None:
 
     for _ in range(args.repeat):
         for case in cases:
+            if args.groq:
+                time.sleep(groq.PAUSE_S)
+
             result = run_case(case)
             results.append(result)
             print(f'{'OK  ' if result['correct'] else 'FAIL'} {result['seconds']:5.2f}s  {result['text']}  ->  {result['got']}')
 
     print_summary(results)
+
+    if args.groq:
+        print(f'Tokens: {groq.GroqClient.input_tokens} in, {groq.GroqClient.output_tokens} out')
 
     if args.out:
         pathlib.Path(args.out).write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding='utf-8')
