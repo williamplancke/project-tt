@@ -29,8 +29,14 @@ def test_answer_becomes_actions(monkeypatch: pytest.MonkeyPatch) -> None:
     assert schema['strict']
     assert schema['schema']['additionalProperties'] is False
 
-def test_api_error_stops_evaluation(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_answer(monkeypatch, 429, {'error': 'rate limit'})
+def test_invalid_json_counts_as_reject(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_answer(monkeypatch, 400, {'error': {'code': 'json_validate_failed'}})
+
+    assert run_eval.ask('Spring op de tafel') == 'reject'
+
+@pytest.mark.parametrize('status, code', [(400, 'other'), (401, 'invalid_api_key'), (429, 'rate_limit_exceeded')])
+def test_api_error_stops_evaluation(monkeypatch: pytest.MonkeyPatch, status: int, code: str) -> None:
+    fake_answer(monkeypatch, status, {'error': {'code': code}})
 
     with pytest.raises(SystemExit):
         run_eval.ask('Ga zitten')

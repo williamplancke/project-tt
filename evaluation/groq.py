@@ -6,6 +6,7 @@ import ollama
 URL = 'https://api.groq.com/openai/v1/chat/completions'
 KEY_NAME = 'GROQ_API_KEY'
 PAUSE_S = 8
+INVALID_JSON = 'json_validate_failed'
 
 class GroqClient:
     input_tokens = 0
@@ -31,6 +32,12 @@ class GroqClient:
             },
             timeout=60,
         )
+
+        if response.status_code == 400 and response.json()['error'].get('code') == INVALID_JSON:
+            return ollama.ChatResponse(
+                message=ollama.Message(role='assistant', content=''),
+                done_reason=INVALID_JSON,
+            )
 
         if response.status_code != 200:
             print(f'Groq error {response.status_code}: {response.text}')
