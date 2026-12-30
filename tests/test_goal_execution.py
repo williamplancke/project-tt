@@ -7,6 +7,7 @@ import cli.main as cli
 import shared.messaging as messaging
 import shared.models as models
 import shared.planner as planner
+import shared.runner as runner
 
 
 INSTRUCTION = '/goal Walk towards the wall until you are 20 cm away, then sit down.'
@@ -109,3 +110,49 @@ def test_no_execution_without_confirmed_goal(monkeypatch: pytest.MonkeyPatch, pr
     cli.main()
 
     observe.assert_not_called()
+
+
+@pytest.mark.parametrize(('goal', 'action'), [
+    (models.RetreatFromObstacleGoal(target_distance_mm=500), 'turn_left'),
+    (models.FindClearPathGoal(target_distance_mm=500), 'backward'),
+])
+def test_forbidden_step_is_never_sent(monkeypatch: pytest.MonkeyPatch, goal: models.Goal, action: str) -> None:
+    send = mock.Mock()
+    response = json.dumps({'action': action, 'duration_s': 1})
+    monkeypatch.setattr(planner, 'request_json', mock.Mock(return_value=response))
+    monkeypatch.setattr(messaging, 'request_observations', mock.Mock(return_value=reading(350)))
+    monkeypatch.setattr(messaging, 'send_action', send)
+
+    assert runner.execute_goal(goal, mock.Mock()) == models.Decision.ABORT
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(('behaviour', 'step'), [
+    ('retreat_from_obstacle', 'backward'),
+    ('find_clear_path', 'turn_left'),
+    ('find_clear_path', 'turn_right'),
+])
+def test_restrictions_end_before_follow_up(monkeypatch: pytest.MonkeyPatch, behaviour: str, step: str) -> None:
+    proposal = PROPOSAL.replace('approach_obstacle', behaviour)
+    responses = mock.Mock(side_effect=[proposal, json.dumps({'action': step, 'duration_s': 1})])
+    send = mock.Mock(side_effect=[reading(200), reading(200)])
+    monkeypatch.setattr(planner, 'request_json', responses)
+    monkeypatch.setattr(messaging, 'request_observations', mock.Mock(return_value=reading(125)))
+    monkeypatch.setattr(messaging, 'send_action', send)
+
+    goal = planner.goal_from_text('test')
+    assert goal is not None
+    assert runner.execute_goal(goal, mock.Mock()) == models.Decision.GOAL_REACHED
+    assert [call.args[0].action for call in send.call_args_list] == [step, 'sit_dowm']
+    assert step in json.loads(responses.call_args.args[1])['allowed_actions']
+
+
+def test_stop_is_always_available(monkeypatch: pytest.MonkeyPatch) -> None:
+    goal = models.RetreatFromObstacleGoal(target_distance_mm=500)
+    send = mock.Mock(return_value=reading(350))
+    monkeypatch.setattr(planner, 'request_json', mock.Mock(return_value='{"action":"stop"}'))
+    monkeypatch.setattr(messaging, 'request_observations', mock.Mock(return_value=reading(350)))
+    monkeypatch.setattr(messaging, 'send_action', send)
+
+    assert runner.execute_goal(goal, mock.Mock()) == models.Decision.ABORT
+    send.assert_called_once_with(models.ControlRobotAction(action=models.ControlAction.STOP))

@@ -6,7 +6,7 @@ import shared.models as models
 
 
 def test_approach_obstacle_with_follow_up() -> None:
-    goal = models.AllowedGoal.model_validate({
+    goal = pydantic.TypeAdapter(models.AllowedGoal).validate_python({
         'behaviour': 'approach_obstacle',
         'target_distance_mm': 200,
         'follow_up_plan': {'actions': [{'action': 'sit_dowm'}]},
@@ -29,7 +29,7 @@ def test_approach_obstacle_with_follow_up() -> None:
 ])
 def test_reject_invalid_goal(payload: dict) -> None:
     with pytest.raises(pydantic.ValidationError):
-        models.AllowedGoal.model_validate(payload)
+        pydantic.TypeAdapter(models.AllowedGoal).validate_python(payload)
 
 
 @pytest.mark.parametrize(('distance_mm', 'expected'), [

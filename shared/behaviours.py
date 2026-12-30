@@ -18,6 +18,12 @@ def decide_next_action(goal: models.AllowedGoal, observations: models.Observatio
             if action is None:
                 return models.Decision.ABORT
 
+            if action.action == models.ControlAction.STOP:
+                return action
+
+            if goal.allowed_actions is not None and action.action not in goal.allowed_actions:
+                return models.Decision.ABORT
+
             return action
         case None:
             return models.Decision.ABORT

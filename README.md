@@ -1,6 +1,6 @@
 # Doggy agent
 ## Installation
-*The following instruction are for Windows*
+*The following instructions are for Windows*
 
 1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
 2. Install [Ollama](https://docs.ollama.com/windows)
@@ -13,12 +13,14 @@
 
 ### Optional 2D simulation (IR-SIM)
 
-Run once from the project root (tested with Python 3.13).
+Skip this step for the 1D mock or physical robot. Run both commands once to install IR-SIM in its own environment.
+
 
 ```powershell
-py -3.13 -m venv experiments/ir_sim/.venv
+py -3.15 -m venv experiments/ir_sim/.venv
 .\experiments\ir_sim\.venv\Scripts\python.exe -m pip install -r experiments/ir_sim/requirements.txt
 ```
+Is kept in a seperate venv because of its size proportion. 
 
 ## Running
 

@@ -52,6 +52,7 @@ def goal_prompt() -> str:
 GOAL_PROMPT = goal_prompt()
 
 NEXT_ACTION_PROMPT = f'''Choose one action that makes progress towards the goal using the current observations.
+If allowed_actions is present, choose only one of those actions or stop.
 Compare current observations with starting_observations for overall progress. Use previous_step to estimate the effect of the last action and adjust the next one.
 Return a single JSON action matching the schema. You will receive new observations after each action.
 Reach the target within steps_remaining. Use the longest safe duration when far away and shorten it near the target.
@@ -124,6 +125,9 @@ def request_action(goal: models.AllowedGoal, observations: models.Observations, 
         'observations': observations.model_dump(),
         'steps_remaining': steps_remaining,
     }
+    if goal.allowed_actions is not None:
+        context['allowed_actions'] = goal.allowed_actions
+
     if memory is not None:
         context.update(memory.model_dump(exclude_none=True))
 

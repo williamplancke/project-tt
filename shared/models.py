@@ -84,6 +84,7 @@ class GoalCondition(pydantic.BaseModel, extra='forbid'):
 
 
 class Goal(pydantic.BaseModel, abc.ABC, extra='forbid', json_schema_serialization_defaults_required=True):
+    allowed_actions: typing.ClassVar[tuple[Action | TimedAction | ControlAction, ...] | None] = None
     examples: typing.ClassVar[tuple[tuple[str, dict], ...]] = ()
     follow_up_plan: RobotActionPlan | None = None
 
@@ -92,7 +93,15 @@ class Goal(pydantic.BaseModel, abc.ABC, extra='forbid', json_schema_serializatio
         ...
 
 
-class ApproachObstacleGoal(Goal): # Goal that is ment to be the walk to wall use case.
+class DistanceGoal(Goal):
+    target_distance_mm: int = pydantic.Field(
+        gt=0,
+        strict=True,
+        description='Required gap to the obstacle in millimetres. A distance to travel does not specify this gap.',
+    )
+
+
+class ApproachObstacleGoal(DistanceGoal):
     examples = (
         ('Walk to within 50 cm of the wall.', {'target_distance_mm': 500}),
         ('Approach the wall to 35 cm, then sit down.', {
@@ -105,17 +114,35 @@ class ApproachObstacleGoal(Goal): # Goal that is ment to be the walk to wall use
         default='approach_obstacle',
         description='Approach a wall or obstacle until the measured distance is at most the requested clearance.',
     )
-    target_distance_mm: int = pydantic.Field(
-        gt=0,
-        strict=True,
-        description='Required gap to the obstacle in millimetres. A distance to travel does not specify this gap.',
-    )
 
     def get_conditions(self) -> list[GoalCondition]:
         return [GoalCondition(observation='distance_mm', operator='<=', value=self.target_distance_mm)]
 
 
-AllowedGoal = ApproachObstacleGoal # Only allowing this goal for now for safty
+class MinimumClearanceGoal(DistanceGoal):
+    def get_conditions(self) -> list[GoalCondition]:
+        return [GoalCondition(observation='distance_mm', operator='>=', value=self.target_distance_mm)]
+
+
+class RetreatFromObstacleGoal(MinimumClearanceGoal):
+    allowed_actions = (TimedAction.BACKWARD,)
+    examples = (('Back away until the wall is 50 cm away.', {'target_distance_mm': 500}),)
+    behaviour: typing.Literal['retreat_from_obstacle'] = pydantic.Field(
+        default='retreat_from_obstacle',
+        description='Move backward until the distance to the obstacle ahead reaches the minimum clearance.',
+    )
+
+
+class FindClearPathGoal(MinimumClearanceGoal):
+    allowed_actions = (TimedAction.TURN_LEFT, TimedAction.TURN_RIGHT)
+    examples = (('Turn until there is 1 metre of open space ahead.', {'target_distance_mm': 1000}),)
+    behaviour: typing.Literal['find_clear_path'] = pydantic.Field(
+        default='find_clear_path',
+        description='Turn in place until the forward range reaches the requested minimum. This does not navigate around obstacles.',
+    )
+
+
+AllowedGoal = ApproachObstacleGoal | RetreatFromObstacleGoal | FindClearPathGoal
 
 
 class GoalProposal(pydantic.BaseModel, extra='forbid'):
