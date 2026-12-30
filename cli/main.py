@@ -1,26 +1,73 @@
+import shared.models as models
 import shared.planner as planner
 import shared.runner as runner
 
-def main():
-    print('MechDog Agent (ctrl + c to quit)')
-    
+def show_status(action: str, status: models.RobotStatus) -> None:
+    distance_mm = None
+    upright = None
+    if status.observations is not None:
+        distance_mm = status.observations.distance_mm
+        upright = status.observations.is_upright
+
+    line = f'{action} | {status.status.value} | Distance (mm): {distance_mm} | Upright: {upright}'
+    if status.observations is not None and status.observations.heading_deg is not None: # For now only accesible for the IR_SIM robot mock
+        line += f' | Heading: {status.observations.heading_deg}°'
+
+    print(line)
+    if status.detail:
+        print(f'  {status.detail}')
+
+
+def handle_instruction(message: str) -> None:
+    if message.lower() == '/goal':
+        print('Provide a goal, for example /goal Walk to within 20 cm of the wall and sit down.')
+
+        return
+
+    if message.lower().startswith('/goal '):
+        plan = planner.goal_from_text(message.split(maxsplit=1)[1])
+    else:
+        plan = planner.plan_from_text(message)
+
+    if plan is None:
+        print('No goal generated. Check the instruction and Ollama availability.')
+
+        return
+
+    if isinstance(plan, str):
+        print('REJECTED:', plan)
+
+        return
+
+    print('Proposed validated plan:', plan.model_dump_json(indent=2))
+    if isinstance(plan, models.Goal):
+        print(f'The model will choose actions after each observation. Limit: {models.MAX_AMOUNT_OF_ACTIONS} actions including follow-up.')
+
+    if input('Execute? Type YES (case-sensitive): ').strip() != 'YES':
+        print('Cancelled')
+
+        return
+
+    if isinstance(plan, models.Goal):
+        result = runner.execute_goal(plan, show_status)
+        print(f'Goal result: {result.value}')
+
+        return
+
+    for action, status in runner.execute_actions(plan):
+        show_status(action.action.value, status)
+
+def main() -> None:
+    print('MechDog Agent (ctrl + c to quit, /goal <instruction> for a goal)')
+
     try:
         while True:
-            if (message := input('\nInstruction: ').strip()) != '':
-                plan_or_error = planner.plan_from_text(message)
-                
-                if isinstance(plan_or_error, str):
-                    error = plan_or_error
-                    print('REJECTED:', error)
-                else:
-                    plan = plan_or_error
-                    print('Proposed validated plan:', plan.model_dump_json(indent=2))
-                    
-                    if input('Execute? Type YES (case-sensitive): ').strip() == 'YES':
-                        for result in runner.execute_plan(plan):
-                            print(result)
-                    else:
-                        print('Cancelled')
+            message = input('\nInstruction: ').strip()
+            if message.lower() in {'exit', 'quit'}:
+                return
+
+            if message:
+                handle_instruction(message)
     except KeyboardInterrupt:
         pass
 

@@ -11,10 +11,10 @@ import shared.models as models
 
 def to_udp_message(command: models.RobotCommand) -> str:
     match a := command.action:
-        case models.Action(), models.ControlAction():
-            return a.upper()
-        case models.TimedAction():
-            return f'{a.upper()}:{a.duration_s}'
+        case models.SimpleRobotAction() | models.ControlRobotAction():
+            return a.action.value.upper()
+        case models.TimedRobotAction():
+            return f'{a.action.value.upper()}:{a.duration_s}'
         
     assert False
 
@@ -53,6 +53,17 @@ def on_command(
             'invalid', 
             models.StatusKind.REJECTED, 
             command,
+        )
+
+        return
+
+    if command.action == 'observe':
+        consumer.finish_command(
+            channel,
+            method.delivery_tag,
+            command.command_id,
+            models.StatusKind.REJECTED,
+            'Observations are only available in simulation',
         )
 
         return
