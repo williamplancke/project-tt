@@ -21,7 +21,7 @@ def test_model_chooses_action_and_duration(action_name: str) -> None:
     chat.assert_called_once()
     context = json.loads(chat.call_args.kwargs['messages'][1]['content'])
     assert context['goal'] == {'behaviour': 'approach_obstacle', 'target_distance_mm': 200}
-    assert context['observations'] == observations.model_dump()
+    assert context['observations'] == {'distance_mm': 800, 'is_upright': True}
     assert isinstance(decision, models.RobotAction)
     assert decision.model_dump() == proposal
 

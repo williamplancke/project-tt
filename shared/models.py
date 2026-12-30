@@ -1,4 +1,5 @@
 import abc
+import collections
 import datetime as dt
 import typing
 import uuid
@@ -156,16 +157,17 @@ class Decision(enum.Enum):
 class Observations(pydantic.BaseModel):
     distance_mm: int | None = None
     is_upright: bool | None = None
+    heading_deg: int | None = pydantic.Field(default=None, ge=0, lt=360)
 
 
-class PreviousStep(pydantic.BaseModel): # Memory of the last situation
+class PreviousStep(pydantic.BaseModel):
     observations_before: Observations
     action: RobotAction
 
 
-class GoalMemory(pydantic.BaseModel): # Memory of the starting situation
+class GoalMemory(pydantic.BaseModel):
     starting_observations: Observations
-    previous_step: PreviousStep | None = None
+    recent_steps: collections.deque[PreviousStep] = pydantic.Field(default_factory=lambda: collections.deque(maxlen=3))
 
 
 class RobotCommand(pydantic.BaseModel):

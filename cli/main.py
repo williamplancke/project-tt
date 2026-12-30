@@ -9,7 +9,11 @@ def show_status(action: str, status: models.RobotStatus) -> None:
         distance_mm = status.observations.distance_mm
         upright = status.observations.is_upright
 
-    print(f'{action} | {status.status.value} | Distance (mm): {distance_mm} | Upright: {upright}')
+    line = f'{action} | {status.status.value} | Distance (mm): {distance_mm} | Upright: {upright}'
+    if status.observations is not None and status.observations.heading_deg is not None: # For now only accesible for the IR_SIM robot mock
+        line += f' | Heading: {status.observations.heading_deg}°'
+
+    print(line)
     if status.detail:
         print(f'  {status.detail}')
 

@@ -28,6 +28,11 @@ class IRSimulation:
         return not self.experiment.env.robot.collision
 
     def read_observations(self) -> models.Observations:
-        distance = demo.distance_mm(self.experiment.env)
+        env = self.experiment.env
+        _, _, angle = env.get_robot_state().flatten()
 
-        return models.Observations(distance_mm=distance, is_upright=self.imu.read_is_upright())
+        return models.Observations(
+            distance_mm=demo.distance_mm(env),
+            is_upright=self.imu.read_is_upright(),
+            heading_deg=demo.heading_deg(angle),
+        )

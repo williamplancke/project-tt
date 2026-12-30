@@ -20,6 +20,10 @@ MOVEMENTS = {
 }
 
 
+def heading_deg(angle: float) -> int:
+    return round(math.degrees(angle)) % 360
+
+
 def distance_mm(env: irsim.EnvBase) -> int | None:
     scan = env.get_lidar_scan()
     hits = scan['ranges'][scan['valid']]
@@ -128,7 +132,7 @@ class Window:
         x, y, angle = env.get_robot_state().flatten()
         self.range_text.set_text('—' if distance is None else f'{distance} mm')
         self.state_text.set_text(self.sim.status)
-        self.pose_text.set_text(f'X {x:.2f} m    Y {y:.2f} m\nHeading  {round(math.degrees(angle)) % 360}°')
+        self.pose_text.set_text(f'X {x:.2f} m    Y {y:.2f} m\nHeading  {heading_deg(angle)}°')
         self.fig.canvas.draw_idle()
 
     def key_pressed(self, event: backend.KeyEvent) -> None:

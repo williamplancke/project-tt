@@ -40,7 +40,8 @@ def execute_goal(goal: models.AllowedGoal, on_status: abc.Callable[[str, models.
                 if status.status != models.StatusKind.ACKNOWLEDGED or decision.action == models.ControlAction.STOP:
                     return models.Decision.ABORT
 
-                memory.previous_step = models.PreviousStep(observations_before=observations_before, action=decision)
+                step = models.PreviousStep(observations_before=observations_before, action=decision)
+                memory.recent_steps.append(step)
             case _:
                 assert False
 
