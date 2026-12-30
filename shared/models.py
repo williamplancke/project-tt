@@ -1,83 +1,116 @@
-"""Data contracts: permissive LLM proposal versus strict executable actions."""
-from datetime import datetime, timezone
-from typing import Literal
-from uuid import uuid4
-from pydantic import BaseModel, Field, model_validator
+import datetime as dt
+import typing
+import uuid
+import enum
 
-ACTION_GROUPS = (
-    "left_foot_kick", "right_foot_kick", "stand_four_legs", "sit_dowm", "go_prone",
-    "stand_two_legs", "handshake", "scrape_a_bow", "nodding_motion", "boxing",
-    "stretch_oneself", "pee", "press_up", "rotation_pitch", "rotation_roll",
-)
-TIMED_MOVEMENTS = ("forward", "backward", "turn_left", "turn_right")
-ALLOWED_ACTIONS = (*TIMED_MOVEMENTS, "stop", *ACTION_GROUPS)
+import pydantic
+
+from shared.config import config
+
+# TODO can't both retrieve from a single source of truth?
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
 MAX_MOVEMENT_DURATION_S = 2.0
 MAX_AMOUNT_OF_ACTIONS = 8
 ALLOWED_TOTAL_DURATION = 10
 
-ActionName = Literal[*ALLOWED_ACTIONS]  # type: ignore
+class Action(str, enum.Enum):
+    LEFT_FOOT_KICK = 'left_foot_kick'
+    RIGHT_FOOT_KICK = 'right_foot_kick'
+    STAND_FOUR_LEGS = 'stand_four_legs'
+    SIT_DOWN = 'sit_dowm'
+    GO_PRONE = 'go_prone'
+    STAND_TWO_LEGS = 'stand_two_legs'
+    HANDSHAKE = 'handshake'
+    SCRAPE_A_BOW = 'scrape_a_bow'
+    NODDING_MOTION = 'nodding_motion'
+    BOXING = 'boxing'
+    STRETCH_ONESELF = 'stretch_oneself'
+    PEE = 'pee' # https://www.youtube.com/watch?v=tqsy9Wtr1qE :)
+    PRESS_UP = 'press_up'
+    ROTATION_PITCH = 'rotation_pitch'
+    ROTATION_ROLL = 'rotation_roll'
+    
+class TimedAction(str, enum.Enum):
+    FORWARD = 'forward'
+    BACKWARD = 'backward'
+    TURN_LEFT = 'turn_left'
+    TURN_RIGHT = 'turn_right'
 
+class ControlAction(str, enum.Enum):
+    STOP = 'stop'
+    
+class RobotActionBase(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra='forbid')
+
+class SimpleRobotAction(RobotActionBase):
+    action: Action
+
+class TimedRobotAction(RobotActionBase):
+    action: TimedAction
+    duration_s: float = pydantic.Field(ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S)
+
+class ControlRobotAction(RobotActionBase):
+    action: ControlAction
+
+RobotAction = SimpleRobotAction | TimedRobotAction | ControlRobotAction
 
 def new_command_id() -> str:
-    return str(uuid4())
+    return str(uuid.uuid4())
 
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+class RobotActionPlan(pydantic.BaseModel):
+    actions: list[RobotAction] = pydantic.Field(min_length=1, max_length=MAX_AMOUNT_OF_ACTIONS)
 
-
-class ProposedAction(BaseModel):
-    action: str
-    duration_s: float | None = None
-
-
-class ProposedPlan(BaseModel):
-    actions: list[ProposedAction]
-
-
-class RobotAction(BaseModel):
-    action: ActionName # type: ignore
-    duration_s: float | None = Field(
-        default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
-    )
-
-    @model_validator(mode="after")
-    def validate_duration(self):
-        if self.action == "stop" and self.duration_s is not None:
-            raise ValueError("STOP must not have a duration")
-        if self.action in ACTION_GROUPS and self.duration_s is not None:
-            raise ValueError("Action groups must not have a duration")
-        if self.action in TIMED_MOVEMENTS and self.duration_s is None:
-            raise ValueError("Movement requires a duration")
-        return self
-
-
-class RobotActionPlan(BaseModel):
-    actions: list[RobotAction] = Field(min_length=1, max_length=MAX_AMOUNT_OF_ACTIONS)
-
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode='after')
     def validate_total_duration(self):
-        total_seconds = sum(action.duration_s or 0 for action in self.actions)
+        total_seconds = sum(
+            action.duration_s for action in self.actions
+            if isinstance(action, TimedRobotAction)
+        )
+        
         if total_seconds > ALLOWED_TOTAL_DURATION:
-            raise ValueError(f"Total movement duration exceeds {ALLOWED_TOTAL_DURATION} seconds")
+            raise ValueError(f'Total movement duration exceeds {ALLOWED_TOTAL_DURATION} seconds')
+        
         return self
 
-
-class RobotCommand(BaseModel):
-    command_id: str = Field(default_factory=new_command_id)
+class RobotCommand(pydantic.BaseModel):
+    command_id: str = pydantic.Field(default_factory=new_command_id)
+    created_at: dt.datetime = pydantic.Field(default_factory=utc_now)
     robot_id: str
-    action: ActionName # type: ignore
-    duration_s: float | None = Field(
-        default=None, ge=MIN_MOVEMENT_DURATION_S, le=MAX_MOVEMENT_DURATION_S,
-    )
-    created_at: datetime = Field(default_factory=utc_now)
+    action: RobotAction
+    
+    @pydantic.model_validator(mode='after')
+    def validate_command(self):
+        # This check will always succeed since we directly add the robot_id from config
+        if self.robot_id != config.robot_id:
+            raise ValueError('Wrong robot ID')
 
+        if self.created_at.tzinfo is None:
+            raise ValueError('Timestamp must include a timezone')
 
-class RobotStatus(BaseModel):
+        now = dt.datetime.now(dt.timezone.utc)
+        age = (now - self.created_at).total_seconds()
+
+        if age > config.command_max_age_s:
+            raise ValueError('Expired command')
+
+        if self.created_at > now + dt.timedelta(seconds=config.max_clock_skew_s):
+            raise ValueError('Future-dated command')
+
+        return self
+
+class StatusKind(str, enum.Enum):
+    ACKNOWLEDGED = 'acknowledged'
+    UNKNOWN = 'unknown'
+    FAILED = 'failed'
+    REJECTED = 'rejected'
+
+class RobotStatus(pydantic.BaseModel):
     command_id: str
     robot_id: str
-    status: Literal["acknowledged", "unknown", "failed", "rejected"]
-    detail: str = ""
-    created_at: datetime = Field(default_factory=utc_now)
+    status: StatusKind
+    detail: str = ''
+    created_at: dt.datetime = pydantic.Field(default_factory=utc_now)
