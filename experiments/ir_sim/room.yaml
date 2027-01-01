@@ -1,0 +1,63 @@
+world:
+  width: 3
+  height: 2
+  step_time: 0.05
+  sample_time: 0.05
+  collision_mode: stop
+  plot:
+    figure_pixels: [1040, 620]
+    show_title: false
+    tight: false
+
+gui:
+  keyboard: {backend: mpl}
+
+robot:
+  kinematics: {name: diff}
+  shape: {name: circle, radius: 0.1}
+  state: [0.5, 0.6, 0]
+  vel_min: [-0.15, -1.6]
+  vel_max: [0.15, 1.6]
+  color: '#007f74'
+  plot:
+    show_goal: false
+    show_trajectory: true
+    traj_width: 0.015
+    traj_color: '#008b77'
+    traj_alpha: 0.7
+    show_arrow: true
+    arrow_length: 0.075
+    arrow_width: 0.08
+    arrow_color: white
+  sensors:
+    - name: lidar2d
+      offset: [0.1, 0, 0]
+      range_min: 0
+      range_max: 4
+      number: 9
+      angle_range: 0.21
+      noise: false
+      plot: {color: '#e65e21', hit_color: '#e65e21', alpha: 0.8}
+
+obstacle:
+  - shape: {name: rectangle, length: 3, width: 0.05}
+    state: [1.5, 0.025, 0]
+    color: '#263952'
+  - shape: {name: rectangle, length: 3, width: 0.05}
+    state: [1.5, 1.975, 0]
+    color: '#263952'
+  - shape: {name: rectangle, length: 0.05, width: 2}
+    state: [0.025, 1, 0]
+    color: '#263952'
+  - shape: {name: rectangle, length: 0.05, width: 2}
+    state: [2.975, 1, 0]
+    color: '#263952'
+  - shape: {name: rectangle, length: 0.3, width: 0.85}
+    state: [1.55, 0.475, 0]
+    color: '#536984'
+  - shape: {name: circle, radius: 0.18}
+    state: [0.55, 1.45, 0]
+    color: '#536984'
+  - shape: {name: rectangle, length: 0.55, width: 0.3}
+    state: [2.35, 1.4, 0.35]
+    color: '#536984'

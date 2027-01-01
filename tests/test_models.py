@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from shared.models import ProposedPlan, RobotActionPlan
+from shared.models import RobotActionPlan
 
 @pytest.mark.parametrize('actions', [
     [{'action':'forward','duration_s':10}],
@@ -11,7 +11,8 @@ from shared.models import ProposedPlan, RobotActionPlan
     [{'action':'turn_right','duration_s':1.01}],
     [{'action':'forward'}],
     [{'action':'stop','duration_s':0.5}],
-    [{'action':'forward','duration_s':0.1}] * 7,
+    [{'action':'forward','duration_s':0.1}] * 9,
+    [{'action':'forward','duration_s':2}] * 6,
     [],
 ])
 def test_invalid(actions):
@@ -22,15 +23,13 @@ def test_valid():
     plan = RobotActionPlan.model_validate({'actions':[{'action':'forward','duration_s':0.5}, {'action':'stop'}]})
     assert len(plan.actions) == 2
 
-def test_plan_accepts_six_actions_at_maximum_duration():
+def test_plan_accepts_six_one_second_actions():
     plan = RobotActionPlan.model_validate({
         'actions': [{'action': 'forward', 'duration_s': 1.0}] * 6,
     })
     assert len(plan.actions) == 6
 
 
-def test_proposal_preserves_unsafe_value():
-    proposed = ProposedPlan.model_validate({'actions':[{'action':'forward','duration_s':10}]})
-    assert proposed.actions[0].duration_s == 10
+def test_plan_rejects_observation_as_movement():
     with pytest.raises(ValidationError):
-        RobotActionPlan.model_validate(proposed.model_dump())
+        RobotActionPlan.model_validate({'actions': [{'action': 'observe'}]})

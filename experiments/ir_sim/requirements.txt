@@ -1,0 +1,4 @@
+ir-sim==2.12.2
+pika==1.5.2
+pydantic==2.14.4
+pydantic-settings==2.16.4

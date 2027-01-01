@@ -1,3 +1,5 @@
+import abc
+import collections
 import datetime as dt
 import typing
 import uuid
@@ -10,7 +12,7 @@ from shared.config import config
 # TODO can't both retrieve from a single source of truth?
 # Keep timed movement bounds in sync with esp32/main.py.
 MIN_MOVEMENT_DURATION_S = 0.1
-MAX_MOVEMENT_DURATION_S = 2.0
+MAX_MOVEMENT_DURATION_S = 1.0
 MAX_AMOUNT_OF_ACTIONS = 8
 ALLOWED_TOTAL_DURATION = 10
 
@@ -76,12 +78,104 @@ class RobotActionPlan(pydantic.BaseModel):
         
         return self
 
+class GoalCondition(pydantic.BaseModel, extra='forbid'):
+    observation: typing.Literal['distance_mm', 'is_upright']
+    operator: typing.Literal['<=', '>=', '==']
+    value: int | bool
+
+
+class Goal(pydantic.BaseModel, abc.ABC, extra='forbid', json_schema_serialization_defaults_required=True):
+    allowed_actions: typing.ClassVar[tuple[Action | TimedAction | ControlAction, ...] | None] = None
+    examples: typing.ClassVar[tuple[tuple[str, dict], ...]] = ()
+    follow_up_plan: RobotActionPlan | None = None
+
+    @abc.abstractmethod
+    def get_conditions(self) -> list[GoalCondition]:
+        ...
+
+
+class DistanceGoal(Goal):
+    target_distance_mm: int = pydantic.Field(
+        gt=0,
+        strict=True,
+        description='Required gap to the obstacle in millimetres. A distance to travel does not specify this gap.',
+    )
+
+
+class ApproachObstacleGoal(DistanceGoal):
+    examples = (
+        ('Walk to within 50 cm of the wall.', {'target_distance_mm': 500}),
+        ('Approach the wall to 35 cm, then sit down.', {
+            'target_distance_mm': 350,
+            'follow_up_plan': {'actions': [{'action': Action.SIT_DOWN}]},
+        }),
+    )
+
+    behaviour: typing.Literal['approach_obstacle'] = pydantic.Field(
+        default='approach_obstacle',
+        description='Approach a wall or obstacle until the measured distance is at most the requested clearance.',
+    )
+
+    def get_conditions(self) -> list[GoalCondition]:
+        return [GoalCondition(observation='distance_mm', operator='<=', value=self.target_distance_mm)]
+
+
+class MinimumClearanceGoal(DistanceGoal):
+    def get_conditions(self) -> list[GoalCondition]:
+        return [GoalCondition(observation='distance_mm', operator='>=', value=self.target_distance_mm)]
+
+
+class RetreatFromObstacleGoal(MinimumClearanceGoal):
+    allowed_actions = (TimedAction.BACKWARD,)
+    examples = (('Back away until the wall is 50 cm away.', {'target_distance_mm': 500}),)
+    behaviour: typing.Literal['retreat_from_obstacle'] = pydantic.Field(
+        default='retreat_from_obstacle',
+        description='Move backward until the distance to the obstacle ahead reaches the minimum clearance.',
+    )
+
+
+class FindClearPathGoal(MinimumClearanceGoal):
+    allowed_actions = (TimedAction.TURN_LEFT, TimedAction.TURN_RIGHT)
+    examples = (('Turn until there is 1 metre of open space ahead.', {'target_distance_mm': 1000}),)
+    behaviour: typing.Literal['find_clear_path'] = pydantic.Field(
+        default='find_clear_path',
+        description='Turn in place until the forward range reaches the requested minimum. This does not navigate around obstacles.',
+    )
+
+
+AllowedGoal = ApproachObstacleGoal | RetreatFromObstacleGoal | FindClearPathGoal
+
+
+class GoalProposal(pydantic.BaseModel, extra='forbid'):
+    goal: AllowedGoal | None
+
+
+class Decision(enum.Enum):
+    GOAL_REACHED = 'goal_reached'
+    ABORT = 'abort'
+
+class Observations(pydantic.BaseModel):
+    distance_mm: int | None = None
+    is_upright: bool | None = None
+    heading_deg: int | None = pydantic.Field(default=None, ge=0, lt=360)
+
+
+class PreviousStep(pydantic.BaseModel):
+    observations_before: Observations
+    action: RobotAction
+
+
+class GoalMemory(pydantic.BaseModel):
+    starting_observations: Observations
+    recent_steps: collections.deque[PreviousStep] = pydantic.Field(default_factory=lambda: collections.deque(maxlen=3))
+
+
 class RobotCommand(pydantic.BaseModel):
     command_id: str = pydantic.Field(default_factory=new_command_id)
     created_at: dt.datetime = pydantic.Field(default_factory=utc_now)
     robot_id: str
-    action: RobotAction
-    
+    action: RobotAction | typing.Literal['observe']
+
     @pydantic.model_validator(mode='after')
     def validate_command(self):
         # This check will always succeed since we directly add the robot_id from config
@@ -113,4 +207,5 @@ class RobotStatus(pydantic.BaseModel):
     robot_id: str
     status: StatusKind
     detail: str = ''
+    observations: Observations | None = None
     created_at: dt.datetime = pydantic.Field(default_factory=utc_now)

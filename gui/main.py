@@ -96,7 +96,7 @@ def execute(token: str = fa.Form(...)):
             )
     
         results = runner.execute_plan(plan)
-        output = html.escape(json.dumps(results, indent=2, ensure_ascii=False))
+        output = html.escape(json.dumps([status.model_dump(mode='json') for status in results], indent=2, ensure_ascii=False))
         
         return render_page(
             f'''

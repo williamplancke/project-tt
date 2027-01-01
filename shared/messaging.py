@@ -1,3 +1,4 @@
+import typing
 import threading
 import contextlib
 import time
@@ -57,7 +58,10 @@ def publish_status(channel: pika_bc.BlockingChannel, status: models.RobotStatus)
 
     return True
 
-def send_action(action: models.RobotAction) -> models.RobotStatus:
+def request_observations() -> models.RobotStatus:
+    return send_action('observe')
+
+def send_action(action: models.RobotAction | typing.Literal['observe']) -> models.RobotStatus:
     with COMMAND_LOCK:
         with open_connection() as connection:
             command = models.RobotCommand(robot_id=config.robot_id, action=action)

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_no_nested_functions():
     for path in ROOT.rglob("*.py"):
-        if ".venv" in path.parts:
+        if {'venv', '.venv'}.intersection(path.parts):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -18,7 +18,7 @@ def test_no_nested_functions():
 
 
 def test_two_queue_topology():
-    source = (ROOT / "messaging.py").read_text(encoding="utf-8")
-    assert 'exchange=""' in source
+    source = (ROOT / 'shared' / 'messaging.py').read_text(encoding="utf-8")
+    assert "exchange=''" in source or 'exchange=""' in source
     assert "exchange_declare" not in source
     assert "queue_bind" not in source
