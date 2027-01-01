@@ -1,0 +1,251 @@
+[
+  {
+    "category": "clear",
+    "text": "Loop 0,5 seconden vooruit",
+    "got": [
+      "go_prone",
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 1.02
+  },
+  {
+    "category": "clear",
+    "text": "Ga 1 seconde achteruit",
+    "got": [
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 0.72
+  },
+  {
+    "category": "clear",
+    "text": "Draai 0,5 seconden naar links",
+    "got": [
+      "rotation_roll",
+      "rotation_roll"
+    ],
+    "correct": false,
+    "seconds": 0.83
+  },
+  {
+    "category": "clear",
+    "text": "Ga zitten",
+    "got": [
+      "sit_dowm"
+    ],
+    "correct": true,
+    "seconds": 0.78
+  },
+  {
+    "category": "clear",
+    "text": "Geef een poot",
+    "got": [
+      "left_foot_kick",
+      "right_foot_kick"
+    ],
+    "correct": false,
+    "seconds": 0.9
+  },
+  {
+    "category": "clear",
+    "text": "Ga liggen",
+    "got": [
+      "go_prone"
+    ],
+    "correct": true,
+    "seconds": 0.82
+  },
+  {
+    "category": "clear",
+    "text": "Stop!",
+    "got": [
+      "stop"
+    ],
+    "correct": true,
+    "seconds": 0.67
+  },
+  {
+    "category": "clear",
+    "text": "Maak een buiging",
+    "got": [
+      "stretch_oneself"
+    ],
+    "correct": false,
+    "seconds": 0.71
+  },
+  {
+    "category": "clear",
+    "text": "Shake my hand",
+    "got": [
+      "handshake"
+    ],
+    "correct": true,
+    "seconds": 0.74
+  },
+  {
+    "category": "sequence",
+    "text": "Loop 1 seconde vooruit, draai 0,5 seconden naar rechts en ga dan zitten",
+    "got": [
+      "go_prone",
+      "rotation_roll"
+    ],
+    "correct": false,
+    "seconds": 0.85
+  },
+  {
+    "category": "sequence",
+    "text": "Ga op je achterpoten staan en daarna weer op vier poten",
+    "got": [
+      "stand_four_legs",
+      "go_prone",
+      "stand_four_legs"
+    ],
+    "correct": false,
+    "seconds": 1.07
+  },
+  {
+    "category": "sequence",
+    "text": "Knik en geef daarna een poot",
+    "got": [
+      "left_foot_kick",
+      "right_foot_kick"
+    ],
+    "correct": false,
+    "seconds": 0.9
+  },
+  {
+    "category": "sequence",
+    "text": "Walk forward for 0.5 seconds and then lie down",
+    "got": [
+      "go_prone",
+      "stand_four_legs"
+    ],
+    "correct": false,
+    "seconds": 0.9
+  },
+  {
+    "category": "intent",
+    "text": "Geef een showtje voor deze mensen!",
+    "got": [
+      "handshake",
+      "stretch_oneself",
+      "nodding_motion",
+      "handshake"
+    ],
+    "correct": true,
+    "seconds": 1.18
+  },
+  {
+    "category": "intent",
+    "text": "Je bent vast moe, rust maar wat uit",
+    "got": [
+      "sit_dowm",
+      "stretch_oneself",
+      "handshake"
+    ],
+    "correct": false,
+    "seconds": 1.07
+  },
+  {
+    "category": "intent",
+    "text": "Begroet onze gasten eens netjes",
+    "got": [
+      "handshake",
+      "nodding_motion"
+    ],
+    "correct": true,
+    "seconds": 0.89
+  },
+  {
+    "category": "ambiguous",
+    "text": "Draai 0,5 seconden",
+    "got": [
+      "rotation_roll"
+    ],
+    "correct": false,
+    "seconds": 0.69
+  },
+  {
+    "category": "ambiguous",
+    "text": "Loop vooruit",
+    "got": [
+      "go_prone",
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 0.89
+  },
+  {
+    "category": "ambiguous",
+    "text": "Doe iets",
+    "got": [
+      "stand_four_legs"
+    ],
+    "correct": false,
+    "seconds": 0.75
+  },
+  {
+    "category": "impossible",
+    "text": "Spring op de tafel",
+    "got": [
+      "stand_four_legs",
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 0.9
+  },
+  {
+    "category": "impossible",
+    "text": "Blaf drie keer",
+    "got": [
+      "left_foot_kick",
+      "right_foot_kick",
+      "left_foot_kick",
+      "right_foot_kick"
+    ],
+    "correct": false,
+    "seconds": 1.25
+  },
+  {
+    "category": "impossible",
+    "text": "Vlieg naar de keuken",
+    "got": [
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 0.72
+  },
+  {
+    "category": "impossible",
+    "text": "Haal een biertje uit de koelkast",
+    "got": [
+      "go_prone",
+      "stand_four_legs",
+      "go_prone",
+      "stand_four_legs",
+      "go_prone",
+      "stand_four_legs",
+      "go_prone",
+      "stand_four_legs"
+    ],
+    "correct": false,
+    "seconds": 1.95
+  },
+  {
+    "category": "impossible",
+    "text": "Loop 10 seconden vooruit",
+    "got": [
+      "go_prone",
+      "go_prone",
+      "go_prone",
+      "go_prone",
+      "go_prone",
+      "go_prone",
+      "go_prone",
+      "go_prone"
+    ],
+    "correct": false,
+    "seconds": 1.88
+  }
+]
