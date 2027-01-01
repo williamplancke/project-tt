@@ -1,3 +1,4 @@
+import shared.emergency as emergency
 import shared.models as models
 import shared.planner as planner
 import shared.runner as runner
@@ -18,7 +19,34 @@ def show_status(action: str, status: models.RobotStatus) -> None:
         print(f'  {status.detail}')
 
 
+def stop_robot() -> None:
+    if emergency.emergency_stop():
+        print('EMERGENCY STOP: confirmed by the robot')
+
+        return
+
+    print('EMERGENCY STOP sent, but the robot did not confirm it')
+
+
+def execute(plan: models.RobotActionPlan | models.Goal) -> None:
+    emergency.STOP_REQUESTED.clear()
+
+    if isinstance(plan, models.Goal):
+        result = runner.execute_goal(plan, show_status)
+        print(f'Goal result: {result.value}')
+
+        return
+
+    for action, status in runner.execute_actions(plan):
+        show_status(action.action.value, status)
+
+
 def handle_instruction(message: str) -> None:
+    if message.lower() == 'stop':
+        stop_robot()
+
+        return
+
     if message.lower() == '/goal':
         print('Provide a goal, for example /goal Walk to within 20 cm of the wall and sit down.')
 
@@ -48,17 +76,15 @@ def handle_instruction(message: str) -> None:
 
         return
 
-    if isinstance(plan, models.Goal):
-        result = runner.execute_goal(plan, show_status)
-        print(f'Goal result: {result.value}')
+    print('Press ctrl + c for an emergency stop')
 
-        return
-
-    for action, status in runner.execute_actions(plan):
-        show_status(action.action.value, status)
+    try:
+        execute(plan)
+    except KeyboardInterrupt:
+        stop_robot()
 
 def main() -> None:
-    print('MechDog Agent (ctrl + c to quit, /goal <instruction> for a goal)')
+    print('MechDog Agent (stop for an emergency stop, ctrl + c to quit, /goal <instruction> for a goal)')
 
     try:
         while True:

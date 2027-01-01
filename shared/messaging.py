@@ -8,6 +8,7 @@ import pika.exceptions
 import pika
 
 from shared.config import config
+import shared.emergency as emergency
 import shared.models as models
 
 COMMAND_LOCK = threading.Lock()
@@ -77,6 +78,14 @@ def send_action(action: models.RobotAction | typing.Literal['observe']) -> model
             channel = connection.channel()
             declare_queues(channel)
             channel.confirm_delivery()
+
+            if emergency.STOP_REQUESTED.is_set():
+                return models.RobotStatus(
+                    command_id=command.command_id,
+                    robot_id=config.robot_id,
+                    status=models.StatusKind.REJECTED,
+                    detail='Emergency stop requested',
+                )
             
             try:
                 channel.basic_publish(
