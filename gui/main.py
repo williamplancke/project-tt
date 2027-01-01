@@ -5,6 +5,7 @@ import uuid
 
 import fastapi as fa
 
+import shared.emergency as emergency
 import shared.proposal_store as ps
 import shared.planner as planner
 import shared.runner as runner
@@ -80,6 +81,15 @@ def cancel(token: str = fa.Form(...)):
     
     return render_page(f'<p>Geannuleerd: niets verstuurd.</p>{instruction_form()}')
 
+@app.post('/stop', response_class=fa.responses.HTMLResponse)
+def stop():
+    if emergency.emergency_stop():
+        return render_page(f'<p>Noodstop: De hond bevestigt dat hij gestopt is.</p>{instruction_form()}')
+
+    return render_page(
+        f'<p class="error">Noodstop verstuurd, maar geen bevestiging van de hond.</p>{instruction_form()}'
+    )
+
 @app.post('/execute', response_class=fa.responses.HTMLResponse)
 def execute(token: str = fa.Form(...)):
     plan = ps.take_proposal(uuid.UUID(token))
@@ -95,6 +105,7 @@ def execute(token: str = fa.Form(...)):
                 f'<p class="error">Robot bezig; voorstel niet uitgevoerd.</p>{instruction_form()}'
             )
     
+        emergency.STOP_REQUESTED.clear()
         results = runner.execute_plan(plan)
         output = html.escape(json.dumps([status.model_dump(mode='json') for status in results], indent=2, ensure_ascii=False))
         
