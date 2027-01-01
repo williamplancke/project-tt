@@ -18,6 +18,10 @@ def distance_to_actions(
         return None
 
     steps = math.ceil(total_s / models.MAX_MOVEMENT_DURATION_S)
+
+    if steps > models.MAX_AMOUNT_OF_ACTIONS:
+        return None
+
     duration_s = round(total_s / steps, 2)
 
     action = models.TimedAction(direction)
